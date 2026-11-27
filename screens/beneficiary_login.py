@@ -110,16 +110,23 @@ def normalize_category(category):
     value = str(category or "").strip().casefold()
 
     category_mapping = {
+
         "general": "General",
+
         "senior": "Senior Citizen",
         "senior citizen": "Senior Citizen",
         "senior_citizen": "Senior Citizen",
         "elderly": "Senior Citizen",
+
         "person with disability": "Person with Disability",
         "person_with_disability": "Person with Disability",
         "disability": "Person with Disability",
         "disabled": "Person with Disability",
-        "pwd": "Person with Disability"
+        "pwd": "Person with Disability",
+
+        "handicapped": "Person with Disability",
+        "handicap": "Person with Disability",
+        "physically disabled": "Person with Disability"
     }
 
     return category_mapping.get(value, value)
@@ -193,6 +200,7 @@ def verify_beneficiary(
                 return False, tr["not_verified"]
 
             beneficiary = data.copy()
+
             beneficiary["beneficiary_id"] = document.id
             beneficiary["category"] = registered_category
 
@@ -426,17 +434,44 @@ def show_beneficiary_login(expected_category="General"):
                         expected_category
                     )
 
-                    if expected_category == "Senior Citizen":
+                    # ----------------------------------
+                    # GENERAL BENEFICIARY
+                    # ----------------------------------
 
-                        st.session_state["page"] = "senior_dashboard"
-                        st.session_state["portal"] = "senior"
+                    if expected_category == "General":
 
-                    else:
+                        st.session_state["page"] = (
+                            "beneficiary_dashboard"
+                        )
 
-                        st.session_state["page"] = "beneficiary_dashboard"
                         st.session_state["portal"] = "beneficiary"
 
+                    # ----------------------------------
+                    # SENIOR CITIZEN
+                    # ----------------------------------
+
+                    elif expected_category == "Senior Citizen":
+
+                        st.session_state["page"] = (
+                            "senior_dashboard"
+                        )
+
+                        st.session_state["portal"] = "senior"
+
+                    # ----------------------------------
+                    # HANDICAPPED / DISABILITY
+                    # ----------------------------------
+
+                    elif expected_category == "Person with Disability":
+
+                        st.session_state["page"] = (
+                            "disability_dashboard"
+                        )
+
+                        st.session_state["portal"] = "disability"
+
                     st.success(tr["success"])
+
                     st.rerun()
 
     # ======================================

@@ -1111,42 +1111,109 @@ def mark_all_notifications_read(db, notifications):
 
 def get_translated_notification(notification):
     """
-    Select the notification translation based on the
-    beneficiary's currently selected language.
+    Display the notification in the beneficiary's
+    currently selected language.
 
-    Supports both new multilingual notifications and
-    older notifications that contain only title/message.
+    Kannada/Hindi notifications will never fall back
+    to the original English title or message.
     """
 
-    language = st.session_state.get(
-        "beneficiary_language",
+    # Get the selected language
+    language = (
+        st.session_state.get("beneficiary_language")
+        or st.session_state.get("language")
+        or "en"
+    )
+
+    # Normalize language values
+    language_map = {
+        "English": "en",
+        "ಕನ್ನಡ": "kn",
+        "हिन्दी": "hi",
+        "en": "en",
+        "kn": "kn",
+        "hi": "hi"
+    }
+
+    language = language_map.get(
+        str(language).strip(),
         "en"
     )
 
-    translations = notification.get("translations", {})
+    # Localized fallback messages
+    fallback_text = {
+        "en": {
+            "title": "SmartRation AI Notification",
+            "message": (
+                "This notification is not available "
+                "in your selected language."
+            )
+        },
+
+        "kn": {
+            "title": "SmartRation AI ಅಧಿಸೂಚನೆ",
+            "message": (
+                "ಈ ಅಧಿಸೂಚನೆಯು ನೀವು ಆಯ್ಕೆ ಮಾಡಿದ "
+                "ಭಾಷೆಯಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ."
+            )
+        },
+
+        "hi": {
+            "title": "SmartRation AI सूचना",
+            "message": (
+                "यह सूचना आपकी चुनी हुई भाषा में "
+                "उपलब्ध नहीं है।"
+            )
+        }
+    }
+
+    # Read notification translations safely
+    translations = notification.get(
+        "translations",
+        {}
+    )
 
     if not isinstance(translations, dict):
         translations = {}
 
-    selected_translation = translations.get(language, {})
+    selected_translation = translations.get(
+        language,
+        {}
+    )
 
     if not isinstance(selected_translation, dict):
         selected_translation = {}
 
-    title = selected_translation.get(
-        "title",
-        notification.get(
-            "title",
-            "SmartRation AI Notification"
+    # Get selected language title and message
+    title = selected_translation.get("title")
+    message = selected_translation.get("message")
+
+    # Only English can use old top-level fields
+    if language == "en":
+
+        title = (
+            title
+            or notification.get("title")
         )
+
+        message = (
+            message
+            or notification.get("message")
+        )
+
+    # Kannada/Hindi use localized fallback
+    # instead of English when translation is missing
+    title = (
+        title
+        or fallback_text[language]["title"]
     )
 
-    message = selected_translation.get(
-        "message",
-        notification.get("message", "")
+    message = (
+        message
+        or fallback_text[language]["message"]
     )
 
-    return title, message
+    return str(title), str(message)
 
 
 def translated_notification_category(category):

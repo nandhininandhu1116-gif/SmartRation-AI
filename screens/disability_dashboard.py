@@ -1,14 +1,38 @@
 
 import streamlit as st
 
-from screens.beneficiary_dashboard import (
-    show_beneficiary_dashboard
-)
+from screens.beneficiary_dashboard import show_beneficiary_dashboard
 
 
 # =====================================================
 # HANDICAPPED / DISABILITY DASHBOARD
 # =====================================================
+
+DISABILITY_CATEGORY = "Person with Disability"
+
+
+def normalize_category(category):
+
+    category = str(category or "").strip().lower()
+
+    category_mapping = {
+        "disability": "person with disability",
+        "disabled": "person with disability",
+        "handicapped": "person with disability",
+        "handicap": "person with disability",
+        "person with disability": "person with disability",
+        "person with disabilities": "person with disability",
+        "pwd": "person with disability",
+        "general": "general",
+        "senior": "senior citizen",
+        "senior citizen": "senior citizen",
+        "senior citizens": "senior citizen",
+        "senior_citizen": "senior citizen",
+        "elderly": "senior citizen"
+    }
+
+    return category_mapping.get(category, category)
+
 
 def show_disability_dashboard(beneficiary=None):
 
@@ -38,27 +62,38 @@ def show_disability_dashboard(beneficiary=None):
         return
 
     # -----------------------------------------------
+    # CHECK BENEFICIARY CATEGORY
+    # -----------------------------------------------
+
+    actual_category = normalize_category(
+        beneficiary.get("category")
+        or beneficiary.get("beneficiary_category")
+    )
+
+    if actual_category != "person with disability":
+
+        st.error(
+            "Access Denied! Only Disability beneficiaries "
+            "can access this dashboard."
+        )
+
+        return
+
+    # -----------------------------------------------
     # CREATE SEPARATE BENEFICIARY DATA
     # -----------------------------------------------
 
     disability_beneficiary = dict(beneficiary)
 
-    # Standard category used by the dashboard
-    disability_beneficiary["category"] = (
-        "Person with Disability"
-    )
+    disability_beneficiary["category"] = DISABILITY_CATEGORY
 
     # -----------------------------------------------
     # UPDATE SESSION DETAILS
     # -----------------------------------------------
 
-    st.session_state["beneficiary"] = (
-        disability_beneficiary
-    )
+    st.session_state["beneficiary"] = disability_beneficiary
 
-    st.session_state["beneficiary_category"] = (
-        "Person with Disability"
-    )
+    st.session_state["beneficiary_category"] = DISABILITY_CATEGORY
 
     st.session_state["portal"] = "disability"
 
@@ -66,6 +101,4 @@ def show_disability_dashboard(beneficiary=None):
     # DISPLAY DISABILITY DASHBOARD
     # -----------------------------------------------
 
-    show_beneficiary_dashboard(
-        disability_beneficiary
-    )
+    show_beneficiary_dashboard()

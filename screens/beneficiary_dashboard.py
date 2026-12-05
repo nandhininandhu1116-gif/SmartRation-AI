@@ -1,9 +1,22 @@
 
+# =========================================================
+# SMART RATION-BPL - BENEFICIARY DASHBOARD
+# =========================================================
+
+from pathlib import Path
+import sys
 import streamlit as st
 import secrets
 import hashlib
+import qrcode
+from io import BytesIO
 
 from datetime import datetime, date
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from utils.database import initialize_firebase
 
 
@@ -11,17 +24,29 @@ from utils.database import initialize_firebase
 # CONFIGURATION
 # =========================================================
 
+SHOP_ID = "SHOP001"
+
 PAID_ITEMS = ["Wheat", "Cooking Oil", "Soap", "Pulses / Dal"]
 FREE_ITEMS = ["Rice", "Ragi"]
-
 TOTAL_RATION_AMOUNT = 100
 
 STOCK_COLLECTION = "stock"
 STOCK_DOCUMENT = "shop_inventory"
 
-SCHEDULE_COLLECTION = "schedules"
 BOOKING_COLLECTION = "bookings"
+SCHEDULE_COLLECTION = "schedules"
 NOTIFICATION_COLLECTION = "notifications"
+
+STOCK_ITEMS = {
+    "Rice": "KG",
+    "Ragi": "KG",
+    "Wheat": "1 KG Packets",
+    "Pulses / Dal": "1 KG Packets",
+    "Soap": "Pieces",
+    "Cooking Oil": "1 KG Packets"
+}
+
+DISPLAY_ORDER = list(STOCK_ITEMS.keys())
 
 
 # =========================================================
@@ -30,581 +55,326 @@ NOTIFICATION_COLLECTION = "notifications"
 
 TRANSLATIONS = {
     "en": {
-        "app_subtitle": "Fair Price Shop | Beneficiary Portal",
-        "dashboard": "🏠 Dashboard",
-        "stock": "📦 Live Stock",
-        "book": "🎟️ Book Token",
-        "ticket": "🎫 My Ticket",
-        "notifications": "🔔 Notifications",
-        "profile": "👤 My Profile",
-        "language": "Language",
+        "dashboard": "Dashboard",
+        "live_stock": "Live Stock",
+        "book_token": "Book Token",
+        "my_ticket": "My Ticket",
+        "notifications": "Notifications",
+        "profile": "My Profile",
+        "logout": "Logout",
         "welcome": "Welcome",
-        "logout": "🚪 Logout",
+        "published_schedules": "Published Schedules",
+        "select_schedule": "Select Schedule",
+        "select_slot": "Select Time Slot",
+        "free_items": "Free Items",
+        "paid_items": "Select Any Two Paid Items",
+        "total_amount": "Total Amount",
+        "confirm_booking": "Continue to Payment",
+        "no_schedule": "No published schedules available.",
+        "no_ticket": "No active ticket found.",
+        "payment_title": "UPI Payment",
+        "pay_now": "Pay ₹100",
+        "payment_success": "Payment successful!",
+        "transaction_id": "Transaction ID",
+        "ticket_details": "Ticket Details",
+        "booking_status": "Booking Status",
+        "no_notifications": "No notifications available.",
+        "name": "Name",
+        "bpl_number": "BPL / Ration Card Number",
         "category": "Category",
-        "bpl_number": "BPL Number",
-        "beneficiary_id": "Beneficiary ID",
-        "shop_id": "Shop ID",
-        "no_schedule": "No published schedule available for your category.",
-        "schedule_heading": "📅 Your Distribution Schedule",
-        "available_schedules": "Available Schedule Dates",
-        "my_bookings": "My Bookings",
-        "active_tickets": "Active Tickets",
-        "total_slots": "Total Slots",
         "date": "Date",
-        "session": "Session",
         "time": "Time",
+        "items": "Selected Items",
+        "payment_status": "Payment Status",
+        "choose_two": "Please select exactly two paid items.",
+        "already_booked": "You already have an active booking.",
+        "slot_full": "This time slot is not available.",
+        "booking_success": "Token booked successfully!",
+        "no_items": "Please select your ration items.",
+        "payment_required": "Please complete payment first.",
         "morning": "Morning",
         "afternoon": "Afternoon",
-        "select_schedule": "Select Distribution Schedule",
-        "select_slot": "Select Time Slot",
-        "book_heading": "🎟️ Book Your Ration Token",
-        "your_category": "Your category",
-        "slot_duration": "Slot duration",
-        "minutes": "minutes",
-        "all_booked": "All time slots for this session are already booked.",
-        "ration_selection": "🍚 Ration Selection",
-        "choose_two": "Select exactly TWO paid ration items.",
-        "paid_items": "Choose any two paid ration items",
-        "free_items": "Free ration items",
-        "rice_free": "Rice — FREE",
-        "ragi_free": "Ragi — FREE",
-        "total": "Total Amount",
-        "book_button": "Confirm Token Booking",
-        "success": "Token booked successfully!",
-        "booking_failed": "Booking failed",
-        "select_two_error": "Please select exactly two paid ration items.",
-        "active_booking": "You already have an active booking. Complete or cancel it before booking another token.",
-        "no_ticket": "You have not booked any token yet.",
-        "my_ticket": "🎫 My Ticket",
-        "token": "Token",
-        "items": "Items",
-        "amount": "Amount",
-        "status": "Status",
-        "checkin": "I'm Arrived",
-        "checkin_success": "Check-in successful! Your status is now Waiting.",
-        "checkin_failed": "Check-in failed",
-        "checkin_date": "Check-in is available on your booking date.",
-        "waiting_message": "You have checked in. Please wait for your turn.",
-        "serving_message": "Your ration distribution is in progress.",
-        "completed_message": "Your ration distribution is completed.",
-        "missed_message": "This token has been marked as Missed by the owner.",
-        "cancelled_message": "This booking has been cancelled.",
+        "available": "Available",
         "booked": "Booked",
-        "waiting": "Waiting",
-        "serving": "Serving",
-        "completed": "Completed",
-        "missed": "Missed",
-        "cancelled": "Cancelled",
-        "stock_heading": "📦 Live Ration Stock",
-        "stock_not_updated": "Owner has not updated the ration stock yet.",
-        "last_updated": "Last updated by Owner",
-        "stock_synced": "Stock information is synced from the Owner Dashboard.",
-        "stock_refresh": "This page checks for stock changes every 2 seconds.",
-        "refresh_stock": "🔄 Refresh Stock",
-        "rice": "Rice",
-        "ragi": "Ragi",
-        "wheat": "Wheat",
-        "pulses": "Pulses / Dal",
-        "soap": "Soap",
-        "oil": "Cooking Oil",
-        "kg": "kg",
-        "packets": "packets (1 kg each)",
-        "pieces": "pieces",
-        "notifications_heading": "🔔 Notification Centre",
-        "total_notifications": "Total Notifications",
-        "unread": "Unread",
+        "no_stock": "Stock information is not available yet.",
+        "stock_available": "Available Quantity",
+        "limited_stock": "Limited stock",
+        "out_of_stock": "Out of Stock",
+        "session_time": "Session Time",
+        "slot_duration": "Slot Duration",
+        "mark_read": "Mark as Read",
         "read": "Read",
-        "all": "All",
-        "show_notifications": "Show notifications",
-        "mark_read": "✓ Mark as Read",
-        "mark_all_read": "✓ Mark All as Read",
-        "no_notifications": "You don't have any notifications yet.",
-        "new": "NEW",
-        "category_label": "Category",
-        "date_time": "DATE & TIME",
-        "notification_error": "Unable to load notifications",
-        "notification_update_error": "Unable to update notifications",
-        "notification_read_error": "Unable to mark as read",
-        "recently": "Recently",
-        "profile_heading": "👤 My Profile",
-        "my_details": "My Details",
-        "name": "Name",
-        "database_error": "Database connection error",
-        "firebase_failed": "Firebase connection failed.",
-        "missing_beneficiary": "Beneficiary information is missing. Please login again.",
-        "missing_bpl": "BPL number is missing. Please login again.",
-        "missing_name": "Beneficiary name is missing.",
-        "dashboard_error": "Unable to load dashboard information",
-        "read_marked": "All notifications marked as read.",
-        "announcement": "Announcement",
-        "general": "General",
-        "checkin_not_allowed": "This booking cannot be checked in again.",
-        "unauthorized": "You are not authorized to check in for this booking.",
-        "missing_booking_id": "Booking record ID is missing.",
-        "schedule_missing": "Schedule ID is missing.",
-        "schedule_expired": "This schedule is no longer available.",
-        "slot_taken": "This time slot has already been booked. Please select another slot.",
-        "already_booked": "This time slot has already been booked.",
-        "stock_error": "Unable to load live stock",
-        "not_available": "Not available",
-        "owner_stock_error": "Owner has not updated the ration stock yet.",
-        "stock_updated": "Stock information is synced from the Owner Dashboard.",
-        "checkin_only_today": "Check-in is available only on your booking date.",
-        "stock_refresh_required": "Automatic refresh requires a newer Streamlit version."
+        "unread": "Unread",
+        "dashboard_message": "Your ration booking and beneficiary details are available here.",
+        "stock_updated": "Stock Updated",
+        "stock_low": "Low Stock Alert",
+        "stock_empty": "Out of Stock Alert",
+        "schedule_published": "Schedule Published",
+        "stock_item": "Item",
+        "old_quantity": "Previous quantity",
+        "new_quantity": "Updated quantity",
+        "notification_date": "Notification Date",
+        "token_number": "Token Number",
+        "scan_pay": "Scan & Pay",
+        "payment_summary": "Payment Summary",
+        "payment_mode": "Payment Mode",
+        "beneficiary": "Beneficiary",
+        "scan_instruction": "Scan the QR code to view payment reference.",
+        "payment_reference": "Payment Reference"
     },
 
     "kn": {
-        "app_subtitle": "ನ್ಯಾಯಬೆಲೆ ಅಂಗಡಿ | ಫಲಾನುಭವಿಗಳ ಪೋರ್ಟಲ್",
-        "dashboard": "🏠 ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
-        "stock": "📦 ಲೈವ್ ದಾಸ್ತಾನು",
-        "book": "🎟️ ಟೋಕನ್ ಬುಕ್ ಮಾಡಿ",
-        "ticket": "🎫 ನನ್ನ ಟಿಕೆಟ್",
-        "notifications": "🔔 ಸೂಚನೆಗಳು",
-        "profile": "👤 ನನ್ನ ಪ್ರೊಫೈಲ್",
-        "language": "ಭಾಷೆ",
+        "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+        "live_stock": "ಲೈವ್ ಸ್ಟಾಕ್",
+        "book_token": "ಟೋಕನ್ ಬುಕ್ ಮಾಡಿ",
+        "my_ticket": "ನನ್ನ ಟಿಕೆಟ್",
+        "notifications": "ಅಧಿಸೂಚನೆಗಳು",
+        "profile": "ನನ್ನ ಪ್ರೊಫೈಲ್",
+        "logout": "ಲಾಗ್ ಔಟ್",
         "welcome": "ಸ್ವಾಗತ",
-        "logout": "🚪 ಲಾಗ್ ಔಟ್",
-        "category": "ವರ್ಗ",
-        "bpl_number": "ಬಿಪಿಎಲ್ ಸಂಖ್ಯೆ",
-        "beneficiary_id": "ಫಲಾನುಭವಿ ಐಡಿ",
-        "shop_id": "ಅಂಗಡಿ ಐಡಿ",
-        "no_schedule": "ನಿಮ್ಮ ವರ್ಗಕ್ಕೆ ಯಾವುದೇ ಪ್ರಕಟಿತ ವೇಳಾಪಟ್ಟಿ ಲಭ್ಯವಿಲ್ಲ.",
-        "schedule_heading": "📅 ನಿಮ್ಮ ಪಡಿತರ ವಿತರಣಾ ವೇಳಾಪಟ್ಟಿ",
-        "available_schedules": "ಲಭ್ಯವಿರುವ ವೇಳಾಪಟ್ಟಿಗಳು",
-        "my_bookings": "ನನ್ನ ಬುಕ್ಕಿಂಗ್‌ಗಳು",
-        "active_tickets": "ಸಕ್ರಿಯ ಟಿಕೆಟ್‌ಗಳು",
-        "total_slots": "ಒಟ್ಟು ಸಮಯದ ಸ್ಲಾಟ್‌ಗಳು",
-        "date": "ದಿನಾಂಕ",
-        "session": "ಅವಧಿ",
-        "time": "ಸಮಯ",
-        "morning": "ಬೆಳಗಿನ ಅವಧಿ",
-        "afternoon": "ಮಧ್ಯಾಹ್ನದ ಅವಧಿ",
-        "select_schedule": "ವಿತರಣಾ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-        "select_slot": "ಸಮಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-        "book_heading": "🎟️ ನಿಮ್ಮ ಪಡಿತರ ಟೋಕನ್ ಬುಕ್ ಮಾಡಿ",
-        "your_category": "ನಿಮ್ಮ ವರ್ಗ",
-        "slot_duration": "ಸ್ಲಾಟ್ ಅವಧಿ",
-        "minutes": "ನಿಮಿಷಗಳು",
-        "all_booked": "ಈ ಅವಧಿಯ ಎಲ್ಲಾ ಸಮಯದ ಸ್ಲಾಟ್‌ಗಳು ಬುಕ್ ಆಗಿವೆ.",
-        "ration_selection": "🍚 ಪಡಿತರ ಆಯ್ಕೆ",
-        "choose_two": "ನಿಖರವಾಗಿ ಎರಡು ಪಾವತಿಸಬೇಕಾದ ಪಡಿತರ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
-        "paid_items": "ಯಾವುದೇ ಎರಡು ಪಾವತಿಸಬೇಕಾದ ಪಡಿತರ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-        "free_items": "ಉಚಿತ ಪಡಿತರ ವಸ್ತುಗಳು",
-        "rice_free": "ಅಕ್ಕಿ — ಉಚಿತ",
-        "ragi_free": "ರಾಗಿ — ಉಚಿತ",
-        "total": "ಒಟ್ಟು ಮೊತ್ತ",
-        "book_button": "ಟೋಕನ್ ಬುಕ್ಕಿಂಗ್ ಖಚಿತಪಡಿಸಿ",
-        "success": "ಟೋಕನ್ ಯಶಸ್ವಿಯಾಗಿ ಬುಕ್ ಆಗಿದೆ!",
-        "booking_failed": "ಬುಕ್ಕಿಂಗ್ ವಿಫಲವಾಗಿದೆ",
-        "select_two_error": "ದಯವಿಟ್ಟು ನಿಖರವಾಗಿ ಎರಡು ಪಾವತಿಸಬೇಕಾದ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
-        "active_booking": "ನಿಮಗೆ ಈಗಾಗಲೇ ಸಕ್ರಿಯ ಬುಕ್ಕಿಂಗ್ ಇದೆ. ಮತ್ತೊಂದು ಟೋಕನ್ ಬುಕ್ ಮಾಡುವ ಮೊದಲು ಅದನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ ಅಥವಾ ರದ್ದುಮಾಡಿ.",
-        "no_ticket": "ನೀವು ಇನ್ನೂ ಯಾವುದೇ ಟೋಕನ್ ಬುಕ್ ಮಾಡಿಲ್ಲ.",
-        "my_ticket": "🎫 ನನ್ನ ಟಿಕೆಟ್",
-        "token": "ಟೋಕನ್",
-        "items": "ವಸ್ತುಗಳು",
-        "amount": "ಮೊತ್ತ",
-        "status": "ಸ್ಥಿತಿ",
-        "checkin": "ನಾನು ಬಂದಿದ್ದೇನೆ",
-        "checkin_success": "ಚೆಕ್-ಇನ್ ಯಶಸ್ವಿಯಾಗಿದೆ! ನಿಮ್ಮ ಸ್ಥಿತಿ ಕಾಯುವಿಕೆ ಆಗಿದೆ.",
-        "checkin_failed": "ಚೆಕ್-ಇನ್ ವಿಫಲವಾಗಿದೆ",
-        "checkin_date": "ನಿಮ್ಮ ಬುಕ್ಕಿಂಗ್ ದಿನದಂದು ಮಾತ್ರ ಚೆಕ್-ಇನ್ ಮಾಡಬಹುದು.",
-        "waiting_message": "ನೀವು ಚೆಕ್-ಇನ್ ಮಾಡಿದ್ದೀರಿ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಸರದಿಗಾಗಿ ಕಾಯಿರಿ.",
-        "serving_message": "ನಿಮ್ಮ ಪಡಿತರ ವಿತರಣೆ ನಡೆಯುತ್ತಿದೆ.",
-        "completed_message": "ನಿಮ್ಮ ಪಡಿತರ ವಿತರಣೆ ಪೂರ್ಣಗೊಂಡಿದೆ.",
-        "missed_message": "ನಿಮ್ಮ ಟೋಕನ್ ಅನ್ನು ಮಾಲೀಕರು ತಪ್ಪಿದ ಟೋಕನ್ ಎಂದು ಗುರುತಿಸಿದ್ದಾರೆ.",
-        "cancelled_message": "ಈ ಬುಕ್ಕಿಂಗ್ ರದ್ದಾಗಿದೆ.",
-        "booked": "ಬುಕ್ ಆಗಿದೆ",
-        "waiting": "ಕಾಯುವಿಕೆ",
-        "serving": "ವಿತರಣೆ ನಡೆಯುತ್ತಿದೆ",
-        "completed": "ಪೂರ್ಣಗೊಂಡಿದೆ",
-        "missed": "ತಪ್ಪಿದ ಟೋಕನ್",
-        "cancelled": "ರದ್ದಾಗಿದೆ",
-        "stock_heading": "📦 ಲೈವ್ ಪಡಿತರ ದಾಸ್ತಾನು",
-        "stock_not_updated": "ಅಂಗಡಿ ಮಾಲೀಕರು ಇನ್ನೂ ದಾಸ್ತಾನು ನವೀಕರಿಸಿಲ್ಲ.",
-        "last_updated": "ಮಾಲೀಕರು ಕೊನೆಯದಾಗಿ ನವೀಕರಿಸಿದ ಸಮಯ",
-        "stock_synced": "ದಾಸ್ತಾನು ಮಾಹಿತಿಯನ್ನು ಮಾಲೀಕರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಿಂದ ಪಡೆಯಲಾಗುತ್ತಿದೆ.",
-        "stock_refresh": "ಈ ಪುಟವು ಪ್ರತಿ 2 ಸೆಕೆಂಡಿಗೆ ದಾಸ್ತಾನು ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ.",
-        "refresh_stock": "🔄 ದಾಸ್ತಾನು ನವೀಕರಿಸಿ",
-        "rice": "ಅಕ್ಕಿ",
-        "ragi": "ರಾಗಿ",
-        "wheat": "ಗೋಧಿ",
-        "pulses": "ಬೇಳೆ / ದಾಲ್",
-        "soap": "ಸಾಬೂನು",
-        "oil": "ಅಡುಗೆ ಎಣ್ಣೆ",
-        "kg": "ಕೆ.ಜಿ.",
-        "packets": "ಪ್ಯಾಕೆಟ್‌ಗಳು (ತಲಾ 1 ಕೆ.ಜಿ.)",
-        "pieces": "ತುಂಡುಗಳು",
-        "notifications_heading": "🔔 ಸೂಚನೆಗಳ ಕೇಂದ್ರ",
-        "total_notifications": "ಒಟ್ಟು ಸೂಚನೆಗಳು",
-        "unread": "ಓದದವು",
-        "read": "ಓದಲಾಗಿದೆ",
-        "all": "ಎಲ್ಲಾ",
-        "show_notifications": "ಸೂಚನೆಗಳನ್ನು ತೋರಿಸಿ",
-        "mark_read": "✓ ಓದಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ",
-        "mark_all_read": "✓ ಎಲ್ಲವನ್ನೂ ಓದಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ",
-        "no_notifications": "ನಿಮಗೆ ಇನ್ನೂ ಯಾವುದೇ ಸೂಚನೆಗಳಿಲ್ಲ.",
-        "new": "ಹೊಸದು",
-        "category_label": "ವರ್ಗ",
-        "date_time": "ದಿನಾಂಕ ಮತ್ತು ಸಮಯ",
-        "notification_error": "ಸೂಚನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-        "notification_update_error": "ಸೂಚನೆಗಳನ್ನು ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-        "notification_read_error": "ಓದಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-        "recently": "ಇತ್ತೀಚೆಗೆ",
-        "profile_heading": "👤 ನನ್ನ ಪ್ರೊಫೈಲ್",
-        "my_details": "ನನ್ನ ವಿವರಗಳು",
+        "published_schedules": "ಪ್ರಕಟಿತ ವೇಳಾಪಟ್ಟಿಗಳು",
+        "select_schedule": "ವೇಳಾಪಟ್ಟಿ ಆಯ್ಕೆಮಾಡಿ",
+        "select_slot": "ಸಮಯ ಆಯ್ಕೆಮಾಡಿ",
+        "free_items": "ಉಚಿತ ವಸ್ತುಗಳು",
+        "paid_items": "ಯಾವುದಾದರೂ ಎರಡು ಪಾವತಿ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "total_amount": "ಒಟ್ಟು ಮೊತ್ತ",
+        "confirm_booking": "ಪಾವತಿಗೆ ಮುಂದುವರಿಯಿರಿ",
+        "no_schedule": "ಪ್ರಕಟಿತ ವೇಳಾಪಟ್ಟಿ ಲಭ್ಯವಿಲ್ಲ.",
+        "no_ticket": "ಸಕ್ರಿಯ ಟಿಕೆಟ್ ಕಂಡುಬಂದಿಲ್ಲ.",
+        "payment_title": "UPI ಪಾವತಿ",
+        "pay_now": "₹100 ಪಾವತಿಸಿ",
+        "payment_success": "ಪಾವತಿ ಯಶಸ್ವಿಯಾಗಿದೆ!",
+        "transaction_id": "ವಹಿವಾಟು ಸಂಖ್ಯೆ",
+        "ticket_details": "ಟಿಕೆಟ್ ವಿವರಗಳು",
+        "booking_status": "ಬುಕಿಂಗ್ ಸ್ಥಿತಿ",
+        "no_notifications": "ಅಧಿಸೂಚನೆಗಳಿಲ್ಲ.",
         "name": "ಹೆಸರು",
-        "database_error": "ಡೇಟಾಬೇಸ್ ಸಂಪರ್ಕ ದೋಷ",
-        "firebase_failed": "ಫೈರ್‌ಬೇಸ್ ಸಂಪರ್ಕ ವಿಫಲವಾಗಿದೆ.",
-        "missing_beneficiary": "ಫಲಾನುಭವಿಯ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
-        "missing_bpl": "ಬಿಪಿಎಲ್ ಸಂಖ್ಯೆ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಲಾಗಿನ್ ಮಾಡಿ.",
-        "missing_name": "ಫಲಾನುಭವಿಯ ಹೆಸರು ಲಭ್ಯವಿಲ್ಲ.",
-        "dashboard_error": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಮಾಹಿತಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-        "read_marked": "ಎಲ್ಲಾ ಸೂಚನೆಗಳನ್ನು ಓದಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ.",
-        "announcement": "ಪ್ರಕಟಣೆ",
-        "general": "ಸಾಮಾನ್ಯ",
-        "checkin_not_allowed": "ಈ ಬುಕ್ಕಿಂಗ್‌ಗೆ ಮತ್ತೆ ಚೆಕ್-ಇನ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.",
-        "unauthorized": "ಈ ಬುಕ್ಕಿಂಗ್‌ಗೆ ಚೆಕ್-ಇನ್ ಮಾಡಲು ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
-        "missing_booking_id": "ಬುಕ್ಕಿಂಗ್ ದಾಖಲೆ ಐಡಿ ಲಭ್ಯವಿಲ್ಲ.",
-        "schedule_missing": "ವೇಳಾಪಟ್ಟಿ ಐಡಿ ಲಭ್ಯವಿಲ್ಲ.",
-        "schedule_expired": "ಈ ವೇಳಾಪಟ್ಟಿ ಇನ್ನು ಲಭ್ಯವಿಲ್ಲ.",
-        "slot_taken": "ಈ ಸಮಯ ಈಗಾಗಲೇ ಬುಕ್ ಆಗಿದೆ. ದಯವಿಟ್ಟು ಬೇರೆ ಸಮಯ ಆಯ್ಕೆಮಾಡಿ.",
-        "already_booked": "ಈ ಸಮಯದ ಸ್ಲಾಟ್ ಈಗಾಗಲೇ ಬುಕ್ ಆಗಿದೆ.",
-        "stock_error": "ಲೈವ್ ದಾಸ್ತಾನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
-        "not_available": "ಲಭ್ಯವಿಲ್ಲ",
-        "owner_stock_error": "ಅಂಗಡಿ ಮಾಲೀಕರು ಇನ್ನೂ ದಾಸ್ತಾನು ನವೀಕರಿಸಿಲ್ಲ.",
-        "stock_updated": "ದಾಸ್ತಾನು ಮಾಹಿತಿಯನ್ನು ಮಾಲೀಕರ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ನಿಂದ ಪಡೆಯಲಾಗುತ್ತಿದೆ.",
-        "checkin_only_today": "ನಿಮ್ಮ ಬುಕ್ಕಿಂಗ್ ದಿನದಂದು ಮಾತ್ರ ಚೆಕ್-ಇನ್ ಮಾಡಬಹುದು.",
-        "stock_refresh_required": "ಸ್ವಯಂಚಾಲಿತ ನವೀಕರಣಕ್ಕೆ ಹೊಸ Streamlit ಆವೃತ್ತಿ ಅಗತ್ಯವಿದೆ."
+        "bpl_number": "BPL / ರೇಷನ್ ಕಾರ್ಡ್ ಸಂಖ್ಯೆ",
+        "category": "ವರ್ಗ",
+        "date": "ದಿನಾಂಕ",
+        "time": "ಸಮಯ",
+        "items": "ಆಯ್ಕೆ ಮಾಡಿದ ವಸ್ತುಗಳು",
+        "payment_status": "ಪಾವತಿ ಸ್ಥಿತಿ",
+        "choose_two": "ನಿಖರವಾಗಿ ಎರಡು ಪಾವತಿ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+        "already_booked": "ನಿಮಗೆ ಈಗಾಗಲೇ ಸಕ್ರಿಯ ಬುಕಿಂಗ್ ಇದೆ.",
+        "slot_full": "ಈ ಸಮಯ ಲಭ್ಯವಿಲ್ಲ.",
+        "booking_success": "ಟೋಕನ್ ಯಶಸ್ವಿಯಾಗಿ ಬುಕ್ ಆಗಿದೆ!",
+        "no_items": "ದಯವಿಟ್ಟು ಪಡಿತರ ವಸ್ತುಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
+        "payment_required": "ಮೊದಲು ಪಾವತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.",
+        "morning": "ಬೆಳಿಗ್ಗೆ",
+        "afternoon": "ಮಧ್ಯಾಹ್ನ",
+        "available": "ಲಭ್ಯವಿದೆ",
+        "booked": "ಬುಕ್ ಆಗಿದೆ",
+        "no_stock": "ಸ್ಟಾಕ್ ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ.",
+        "stock_available": "ಲಭ್ಯವಿರುವ ಪ್ರಮಾಣ",
+        "limited_stock": "ಕಡಿಮೆ ಸ್ಟಾಕ್",
+        "out_of_stock": "ಸ್ಟಾಕ್ ಖಾಲಿಯಾಗಿದೆ",
+        "session_time": "ಅಧಿವೇಶನದ ಸಮಯ",
+        "slot_duration": "ಸ್ಲಾಟ್ ಅವಧಿ",
+        "mark_read": "ಓದಲಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ",
+        "read": "ಓದಲಾಗಿದೆ",
+        "unread": "ಓದಿಲ್ಲ",
+        "dashboard_message": "ನಿಮ್ಮ ಪಡಿತರ ಬುಕಿಂಗ್ ಮತ್ತು ಫಲಾನುಭವಿಗಳ ವಿವರಗಳು ಇಲ್ಲಿ ಲಭ್ಯವಿವೆ.",
+        "stock_updated": "ಸ್ಟಾಕ್ ನವೀಕರಿಸಲಾಗಿದೆ",
+        "stock_low": "ಕಡಿಮೆ ಸ್ಟಾಕ್ ಎಚ್ಚರಿಕೆ",
+        "stock_empty": "ಸ್ಟಾಕ್ ಖಾಲಿಯಾಗಿದೆ",
+        "schedule_published": "ವೇಳಾಪಟ್ಟಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ",
+        "stock_item": "ವಸ್ತು",
+        "old_quantity": "ಹಿಂದಿನ ಪ್ರಮಾಣ",
+        "new_quantity": "ನವೀಕರಿಸಿದ ಪ್ರಮಾಣ",
+        "notification_date": "ಅಧಿಸೂಚನೆ ದಿನಾಂಕ",
+        "token_number": "ಟೋಕನ್ ಸಂಖ್ಯೆ",
+        "scan_pay": "ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಪಾವತಿಸಿ",
+        "payment_summary": "ಪಾವತಿ ವಿವರಗಳು",
+        "payment_mode": "ಪಾವತಿ ವಿಧಾನ",
+        "beneficiary": "ಫಲಾನುಭವಿ",
+        "scan_instruction": "ಪಾವತಿ ಉಲ್ಲೇಖವನ್ನು ನೋಡಲು QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.",
+        "payment_reference": "ಪಾವತಿ ಉಲ್ಲೇಖ"
     },
 
     "hi": {
-        "app_subtitle": "उचित मूल्य की दुकान | लाभार्थी पोर्टल",
-        "dashboard": "🏠 डैशबोर्ड",
-        "stock": "📦 लाइव स्टॉक",
-        "book": "🎟️ टोकन बुक करें",
-        "ticket": "🎫 मेरा टिकट",
-        "notifications": "🔔 सूचनाएं",
-        "profile": "👤 मेरी प्रोफ़ाइल",
-        "language": "भाषा",
+        "dashboard": "डैशबोर्ड",
+        "live_stock": "लाइव स्टॉक",
+        "book_token": "टोकन बुक करें",
+        "my_ticket": "मेरा टिकट",
+        "notifications": "सूचनाएं",
+        "profile": "मेरी प्रोफाइल",
+        "logout": "लॉग आउट",
         "welcome": "स्वागत है",
-        "logout": "🚪 लॉग आउट",
+        "published_schedules": "प्रकाशित शेड्यूल",
+        "select_schedule": "शेड्यूल चुनें",
+        "select_slot": "समय चुनें",
+        "free_items": "मुफ्त सामग्री",
+        "paid_items": "कोई भी दो भुगतान वाली सामग्री चुनें",
+        "total_amount": "कुल राशि",
+        "confirm_booking": "भुगतान जारी रखें",
+        "no_schedule": "कोई प्रकाशित शेड्यूल उपलब्ध नहीं है।",
+        "no_ticket": "कोई सक्रिय टिकट नहीं मिला।",
+        "payment_title": "UPI भुगतान",
+        "pay_now": "₹100 भुगतान करें",
+        "payment_success": "भुगतान सफल!",
+        "transaction_id": "ट्रांजैक्शन ID",
+        "ticket_details": "टिकट विवरण",
+        "booking_status": "बुकिंग स्थिति",
+        "no_notifications": "कोई सूचना उपलब्ध नहीं है।",
+        "name": "नाम",
+        "bpl_number": "BPL / राशन कार्ड नंबर",
         "category": "श्रेणी",
-        "bpl_number": "बीपीएल नंबर",
-        "beneficiary_id": "लाभार्थी आईडी",
-        "shop_id": "दुकान आईडी",
-        "no_schedule": "आपकी श्रेणी के लिए कोई प्रकाशित शेड्यूल उपलब्ध नहीं है।",
-        "schedule_heading": "📅 आपका राशन वितरण शेड्यूल",
-        "available_schedules": "उपलब्ध शेड्यूल तिथियां",
-        "my_bookings": "मेरी बुकिंग",
-        "active_tickets": "सक्रिय टिकट",
-        "total_slots": "कुल स्लॉट",
         "date": "तारीख",
-        "session": "सत्र",
         "time": "समय",
+        "items": "चुनी गई सामग्री",
+        "payment_status": "भुगतान स्थिति",
+        "choose_two": "कृपया ठीक दो भुगतान वाली सामग्री चुनें।",
+        "already_booked": "आपके पास पहले से सक्रिय बुकिंग है।",
+        "slot_full": "यह समय उपलब्ध नहीं है।",
+        "booking_success": "टोकन सफलतापूर्वक बुक हुआ।",
+        "no_items": "कृपया राशन सामग्री चुनें।",
+        "payment_required": "पहले भुगतान पूरा करें।",
         "morning": "सुबह",
         "afternoon": "दोपहर",
-        "select_schedule": "वितरण शेड्यूल चुनें",
-        "select_slot": "समय चुनें",
-        "book_heading": "🎟️ अपना राशन टोकन बुक करें",
-        "your_category": "आपकी श्रेणी",
+        "available": "उपलब्ध",
+        "booked": "बुक हो गया",
+        "no_stock": "स्टॉक जानकारी उपलब्ध नहीं है।",
+        "stock_available": "उपलब्ध मात्रा",
+        "limited_stock": "कम स्टॉक",
+        "out_of_stock": "स्टॉक खत्म",
+        "session_time": "सत्र का समय",
         "slot_duration": "स्लॉट अवधि",
-        "minutes": "मिनट",
-        "all_booked": "इस सत्र के सभी समय स्लॉट बुक हो चुके हैं।",
-        "ration_selection": "🍚 राशन का चयन",
-        "choose_two": "ठीक दो भुगतान वाले राशन आइटम चुनें।",
-        "paid_items": "कोई भी दो भुगतान वाले राशन आइटम चुनें",
-        "free_items": "मुफ्त राशन आइटम",
-        "rice_free": "चावल — मुफ्त",
-        "ragi_free": "रागी — मुफ्त",
-        "total": "कुल राशि",
-        "book_button": "टोकन बुकिंग की पुष्टि करें",
-        "success": "टोकन सफलतापूर्वक बुक हुआ!",
-        "booking_failed": "बुकिंग विफल हुई",
-        "select_two_error": "कृपया ठीक दो भुगतान वाले राशन आइटम चुनें।",
-        "active_booking": "आपकी पहले से एक सक्रिय बुकिंग है। दूसरा टोकन बुक करने से पहले इसे पूरा करें या रद्द करें।",
-        "no_ticket": "आपने अभी तक कोई टोकन बुक नहीं किया है।",
-        "my_ticket": "🎫 मेरा टिकट",
-        "token": "टोकन",
-        "items": "वस्तुएं",
-        "amount": "राशि",
-        "status": "स्थिति",
-        "checkin": "मैं आ गया/गई हूं",
-        "checkin_success": "चेक-इन सफल हुआ! आपकी स्थिति प्रतीक्षा में है।",
-        "checkin_failed": "चेक-इन विफल हुआ",
-        "checkin_date": "चेक-इन केवल आपकी बुकिंग की तारीख पर उपलब्ध है।",
-        "waiting_message": "आपने चेक-इन कर लिया है। कृपया अपनी बारी की प्रतीक्षा करें।",
-        "serving_message": "आपका राशन वितरण जारी है।",
-        "completed_message": "आपका राशन वितरण पूरा हो गया है।",
-        "missed_message": "मालिक ने इस टोकन को छूटा हुआ चिह्नित किया है।",
-        "cancelled_message": "यह बुकिंग रद्द कर दी गई है।",
-        "booked": "बुक किया गया",
-        "waiting": "प्रतीक्षा में",
-        "serving": "वितरण जारी",
-        "completed": "पूरा हुआ",
-        "missed": "छूटा हुआ",
-        "cancelled": "रद्द",
-        "stock_heading": "📦 लाइव राशन स्टॉक",
-        "stock_not_updated": "दुकान मालिक ने अभी तक राशन स्टॉक अपडेट नहीं किया है।",
-        "last_updated": "मालिक द्वारा अंतिम अपडेट",
-        "stock_synced": "स्टॉक की जानकारी मालिक के डैशबोर्ड से सिंक की गई है।",
-        "stock_refresh": "यह पेज हर 2 सेकंड में स्टॉक में बदलाव जांचता है।",
-        "refresh_stock": "🔄 स्टॉक रीफ्रेश करें",
-        "rice": "चावल",
-        "ragi": "रागी",
-        "wheat": "गेहूं",
-        "pulses": "दाल",
-        "soap": "साबुन",
-        "oil": "खाने का तेल",
-        "kg": "किलो",
-        "packets": "पैकेट (प्रत्येक 1 किलो)",
-        "pieces": "टुकड़े",
-        "notifications_heading": "🔔 सूचना केंद्र",
-        "total_notifications": "कुल सूचनाएं",
-        "unread": "अपठित",
+        "mark_read": "पढ़ा हुआ चिह्नित करें",
         "read": "पढ़ा गया",
-        "all": "सभी",
-        "show_notifications": "सूचनाएं दिखाएं",
-        "mark_read": "✓ पढ़ा हुआ चिह्नित करें",
-        "mark_all_read": "✓ सभी को पढ़ा हुआ चिह्नित करें",
-        "no_notifications": "आपके पास अभी कोई सूचना नहीं है।",
-        "new": "नया",
-        "category_label": "श्रेणी",
-        "date_time": "तारीख और समय",
-        "notification_error": "सूचनाएं लोड नहीं हो सकीं",
-        "notification_update_error": "सूचनाएं अपडेट नहीं हो सकीं",
-        "notification_read_error": "पढ़ा हुआ चिह्नित नहीं हो सका",
-        "recently": "हाल ही में",
-        "profile_heading": "👤 मेरी प्रोफ़ाइल",
-        "my_details": "मेरा विवरण",
-        "name": "नाम",
-        "database_error": "डेटाबेस कनेक्शन त्रुटि",
-        "firebase_failed": "फायरबेस कनेक्शन विफल हुआ।",
-        "missing_beneficiary": "लाभार्थी की जानकारी उपलब्ध नहीं है। कृपया फिर से लॉगिन करें।",
-        "missing_bpl": "बीपीएल नंबर उपलब्ध नहीं है। कृपया फिर से लॉगिन करें।",
-        "missing_name": "लाभार्थी का नाम उपलब्ध नहीं है।",
-        "dashboard_error": "डैशबोर्ड की जानकारी लोड नहीं हो सकी",
-        "read_marked": "सभी सूचनाओं को पढ़ा हुआ चिह्नित किया गया है।",
-        "announcement": "घोषणा",
-        "general": "सामान्य",
-        "checkin_not_allowed": "इस बुकिंग के लिए दोबारा चेक-इन नहीं किया जा सकता।",
-        "unauthorized": "आपको इस बुकिंग के लिए चेक-इन करने की अनुमति नहीं है।",
-        "missing_booking_id": "बुकिंग रिकॉर्ड आईडी उपलब्ध नहीं है।",
-        "schedule_missing": "शेड्यूल आईडी उपलब्ध नहीं है।",
-        "schedule_expired": "यह शेड्यूल अब उपलब्ध नहीं है।",
-        "slot_taken": "यह समय स्लॉट पहले ही बुक हो चुका है। कृपया दूसरा समय चुनें।",
-        "already_booked": "यह समय स्लॉट पहले ही बुक हो चुका है।",
-        "stock_error": "लाइव स्टॉक लोड नहीं हो सका",
-        "not_available": "उपलब्ध नहीं",
-        "owner_stock_error": "दुकान मालिक ने अभी तक राशन स्टॉक अपडेट नहीं किया है।",
-        "stock_updated": "स्टॉक की जानकारी मालिक के डैशबोर्ड से सिंक की गई है।",
-        "checkin_only_today": "चेक-इन केवल आपकी बुकिंग की तारीख पर उपलब्ध है।",
-        "stock_refresh_required": "स्वचालित रीफ्रेश के लिए नया Streamlit संस्करण आवश्यक है।"
+        "unread": "नहीं पढ़ा गया",
+        "dashboard_message": "आपकी राशन बुकिंग और लाभार्थी विवरण यहां उपलब्ध हैं।",
+        "stock_updated": "स्टॉक अपडेट किया गया",
+        "stock_low": "कम स्टॉक चेतावनी",
+        "stock_empty": "स्टॉक खत्म",
+        "schedule_published": "शेड्यूल प्रकाशित",
+        "stock_item": "वस्तु",
+        "old_quantity": "पिछली मात्रा",
+        "new_quantity": "अपडेट की गई मात्रा",
+        "notification_date": "सूचना की तारीख",
+        "token_number": "टोकन नंबर",
+        "scan_pay": "स्कैन करें और भुगतान करें",
+        "payment_summary": "भुगतान विवरण",
+        "payment_mode": "भुगतान का तरीका",
+        "beneficiary": "लाभार्थी",
+        "scan_instruction": "भुगतान संदर्भ देखने के लिए QR कोड स्कैन करें।",
+        "payment_reference": "भुगतान संदर्भ"
     }
 }
 
 
 # =========================================================
-# TRANSLATION HELPERS
+# LANGUAGE HELPERS
 # =========================================================
 
-def tr(key):
-    language = st.session_state.get("beneficiary_language", "en")
-    return TRANSLATIONS.get(language, TRANSLATIONS["en"]).get(key, key)
+def get_language():
+    language = st.session_state.get("language", "en")
+    return language if language in TRANSLATIONS else "en"
 
 
-def translated_category(category):
-    mapping = {
-        "General": {
-            "en": "General",
-            "kn": "ಸಾಮಾನ್ಯ",
-            "hi": "सामान्य"
-        },
-        "Senior Citizen": {
-            "en": "Senior Citizen",
-            "kn": "ಹಿರಿಯ ನಾಗರಿಕರು",
-            "hi": "वरिष्ठ नागरिक"
-        },
-        "Person with Disability": {
-            "en": "Person with Disability",
-            "kn": "ವಿಕಲಚೇತನರು",
-            "hi": "दिव्यांग व्यक्ति"
-        }
-    }
-
-    language = st.session_state.get("beneficiary_language", "en")
-    return mapping.get(category, mapping["General"]).get(language, category)
-
-
-def translated_session(session):
-    mapping = {
-        "Morning": "morning",
-        "Afternoon": "afternoon"
-    }
-
-    key = mapping.get(session)
-    return tr(key) if key else session
-
-
-def translated_status(status):
-    mapping = {
-        "Booked": "booked",
-        "Waiting": "waiting",
-        "Serving": "serving",
-        "Completed": "completed",
-        "Missed": "missed",
-        "Cancelled": "cancelled"
-    }
-
-    key = mapping.get(status)
-    return tr(key) if key else status
-
-
-def translated_item(item):
-    mapping = {
-        "Rice": "rice",
-        "Ragi": "ragi",
-        "Wheat": "wheat",
-        "Pulses / Dal": "pulses",
-        "Soap": "soap",
-        "Cooking Oil": "oil"
-    }
-
-    key = mapping.get(item)
-    return tr(key) if key else item
+def t(key):
+    return TRANSLATIONS[get_language()].get(
+        key,
+        TRANSLATIONS["en"].get(key, key)
+    )
 
 
 # =========================================================
-# PAGE DESIGN
+# BENEFICIARY DETAILS
 # =========================================================
 
-def apply_beneficiary_design():
-    st.markdown("""
-    <style>
-    [data-testid="stSidebar"] {display:none;}
-    .stApp {background:#f5f8f6;}
-    .block-container {
-        max-width:1250px;
-        padding-top:1.5rem;
-        padding-bottom:2rem;
-    }
-    .main-header {
-        background:linear-gradient(120deg,#064e3b,#15803d);
-        padding:22px 28px;
-        border-radius:16px;
-        color:white;
-        margin-bottom:20px;
-    }
-    .main-header h1 {
-        color:white;
-        font-size:30px;
-        margin:0;
-    }
-    .main-header p {
-        color:#dcfce7;
-        margin:5px 0 0 0;
-        font-size:14px;
-    }
-    .section-heading {
-        color:#14532d;
-        font-size:23px;
-        font-weight:700;
-        margin-bottom:15px;
-    }
-    div[role="radiogroup"] {gap:8px;}
-    div[role="radiogroup"] label {
-        background:white;
-        border:1px solid #dce9df;
-        border-radius:9px;
-        padding:9px 14px;
-    }
-    div[role="radiogroup"] label:hover {border-color:#15803d;}
-    div.stButton > button {
-        border-radius:9px;
-        min-height:40px;
-        font-weight:600;
-    }
-    div.stButton > button[kind="primary"] {
-        background:#15803d;
-        border-color:#15803d;
-    }
-    div[data-testid="stMetric"] {
-        background:white;
-        border:1px solid #e2eee5;
-        padding:16px;
-        border-radius:12px;
-    }
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius:12px;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+def get_beneficiary_details():
+    beneficiary = st.session_state.get("beneficiary")
+
+    if not beneficiary:
+        beneficiary = st.session_state.get(
+            "beneficiary_details", {}
+        )
+
+    return beneficiary or {}
+
+
+def get_beneficiary_id(beneficiary):
+    return str(
+        beneficiary.get("bpl_number")
+        or beneficiary.get("ration_card_number")
+        or beneficiary.get("beneficiary_id")
+        or beneficiary.get("id")
+        or ""
+    ).strip()
+
+
+def get_beneficiary_identifiers(beneficiary):
+
+    possible_fields = [
+        "bpl_number",
+        "ration_card_number",
+        "beneficiary_id",
+        "id",
+        "user_id",
+        "uid",
+        "document_id",
+        "beneficiary_doc_id",
+        "beneficiary_document_id"
+    ]
+
+    identifiers = set()
+
+    for field in possible_fields:
+        value = beneficiary.get(field)
+
+        if value is not None and str(value).strip():
+            identifiers.add(str(value).strip())
+
+    for field in (
+        "beneficiary_doc_id",
+        "beneficiary_document_id",
+        "document_id"
+    ):
+        value = st.session_state.get(field)
+
+        if value is not None and str(value).strip():
+            identifiers.add(str(value).strip())
+
+    primary_id = get_beneficiary_id(beneficiary)
+
+    if primary_id:
+        identifiers.add(primary_id)
+
+    return identifiers
+
+
+def normalize_category(value):
+
+    value = str(value or "General").strip().lower()
+
+    if value in ("senior", "senior citizen", "elderly"):
+        return "senior citizen"
+
+    if value in (
+        "disability",
+        "disabled",
+        "handicapped",
+        "person with disability"
+    ):
+        return "person with disability"
+
+    return value
 
 
 # =========================================================
-# GENERAL HELPERS
+# FIREBASE
 # =========================================================
 
-def get_value(data, *keys, default=""):
-    if not isinstance(data, dict):
-        return default
-
-    for key in keys:
-        value = data.get(key)
-
-        if value is not None and value != "":
-            return value
-
-    return default
-
-
-def normalize_category(category):
-    value = str(category or "").strip().lower()
-
-    if any(word in value for word in [
-        "senior", "old", "elder", "ಹಿರಿಯ", "वरिष्ठ"
-    ]):
-        return "Senior Citizen"
-
-    if any(word in value for word in [
-        "disability", "disabled", "handicap",
-        "differently abled", "ವಿಕಲಚೇತನ", "दिव्यांग"
-    ]):
-        return "Person with Disability"
-
-    if value in ["special", "special category"]:
-        return "Special"
-
-    return "General"
-
-
-def get_beneficiary_details(beneficiary):
-    return {
-        "name": str(get_value(
-            beneficiary, "name", "beneficiary_name"
-        )),
-        "bpl_number": str(get_value(
-            beneficiary, "bpl_number", "ration_card_number", "bpl_no"
-        )),
-        "beneficiary_id": str(get_value(
-            beneficiary, "beneficiary_id", "id"
-        )),
-        "shop_id": str(get_value(
-            beneficiary, "shop_id", "shopId", default="SHOP001"
-        )),
-        "category": normalize_category(get_value(
-            beneficiary, "category", "beneficiary_category",
-            "beneficiary_type", "user_type", "type",
-            default="General"
-        ))
-    }
+def get_database():
+    return initialize_firebase()
 
 
 # =========================================================
 # DATE HELPERS
 # =========================================================
 
-def get_schedule_date(schedule):
-    value = schedule.get("date", "")
+def parse_schedule_date(value):
 
     if isinstance(value, datetime):
         return value.date()
@@ -613,165 +383,111 @@ def get_schedule_date(schedule):
         return value
 
     if hasattr(value, "to_datetime"):
-        try:
-            return value.to_datetime().date()
-        except Exception:
-            pass
+        return value.to_datetime().date()
 
-    if value is None or str(value).strip() == "":
-        return None
-
-    value = str(value).strip()
-
-    date_formats = [
-        "%Y-%m-%d",
-        "%d-%m-%Y",
-        "%d/%m/%Y",
-        "%Y/%m/%d"
-    ]
-
-    for date_format in date_formats:
-        try:
-            return datetime.strptime(value, date_format).date()
-        except (ValueError, TypeError):
-            continue
-
-    try:
-        return datetime.fromisoformat(
-            value.replace("Z", "+00:00")
-        ).date()
-    except (ValueError, TypeError):
-        return None
-
-
-def format_date(value):
-    schedule_date = get_schedule_date({"date": value})
-
-    if schedule_date:
-        return schedule_date.strftime("%d %B %Y")
-
-    return str(value)
-
-
-def schedule_sort_key(schedule):
-    schedule_date = get_schedule_date(schedule)
-
-    session = str(schedule.get("session", "")).strip().lower()
-    session_order = 0 if session == "morning" else 1
-
-    return (schedule_date or date.max, session_order)
-
-
-# =========================================================
-# FIREBASE DATA
-# =========================================================
-
-def load_stock(db):
-    document = (
-        db.collection(STOCK_COLLECTION)
-        .document(STOCK_DOCUMENT)
-        .get()
-    )
-
-    if document.exists:
-        return document.to_dict() or {}
-
-    return {}
-
-
-def load_published_schedules(db):
-    schedules = []
-
-    try:
-        documents = db.collection(SCHEDULE_COLLECTION).stream()
-
-        for document in documents:
-            data = document.to_dict() or {}
-
-            status = str(data.get("status", "")).strip().lower()
-
-            if status != "published":
+    if isinstance(value, str):
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(value, fmt).date()
+            except ValueError:
                 continue
 
-            data["document_id"] = document.id
+    return None
 
-            if not data.get("schedule_id"):
-                data["schedule_id"] = document.id
 
-            schedules.append(data)
+def format_schedule_date(value):
 
-        schedules.sort(key=schedule_sort_key)
+    parsed = parse_schedule_date(value)
 
-    except Exception as error:
-        st.error(f"Unable to load schedules: {error}")
+    if parsed:
+        return parsed.strftime("%d %B %Y")
+
+    return str(value or "Date not specified")
+
+
+# =========================================================
+# SCHEDULE CATEGORY ELIGIBILITY
+# =========================================================
+
+def is_schedule_eligible(schedule, beneficiary):
+
+    beneficiary_category = normalize_category(
+        beneficiary.get("category", "General")
+    )
+
+    schedule_category = normalize_category(
+        schedule.get("category", "General")
+    )
+
+    eligible_categories = schedule.get(
+        "eligible_categories", []
+    )
+
+    if isinstance(eligible_categories, str):
+        eligible_categories = [eligible_categories]
+
+    eligible_categories = [
+        normalize_category(item)
+        for item in eligible_categories
+    ]
+
+    if schedule_category == "general":
+        return beneficiary_category == "general"
+
+    if schedule_category == "special":
+        return beneficiary_category in (
+            "senior citizen",
+            "person with disability"
+        )
+
+    if eligible_categories:
+        return (
+            beneficiary_category in eligible_categories
+            or "all" in eligible_categories
+        )
+
+    return schedule_category in (
+        "all",
+        beneficiary_category
+    )
+
+
+# =========================================================
+# LOAD PUBLISHED SCHEDULES
+# =========================================================
+
+def get_eligible_schedules(db, beneficiary):
+
+    schedules = []
+
+    docs = db.collection(SCHEDULE_COLLECTION).stream()
+
+    for doc in docs:
+
+        data = doc.to_dict() or {}
+
+        if str(data.get("status", "")).strip().lower() != "published":
+            continue
+
+        if not is_schedule_eligible(data, beneficiary):
+            continue
+
+        schedule_date = parse_schedule_date(data.get("date"))
+
+        if schedule_date and schedule_date < date.today():
+            continue
+
+        data["id"] = doc.id
+        schedules.append(data)
+
+    schedules.sort(
+        key=lambda item: (
+            str(item.get("date", "")),
+            0 if item.get("session") == "Morning" else 1
+        )
+    )
 
     return schedules
-
-
-def load_all_bookings(db):
-    documents = db.collection(BOOKING_COLLECTION).stream()
-    bookings = []
-
-    for document in documents:
-        data = document.to_dict()
-
-        if data:
-            data["document_id"] = document.id
-            bookings.append(data)
-
-    return bookings
-
-
-# =========================================================
-# SCHEDULE FILTERING
-# =========================================================
-
-def get_eligible_schedules(schedules, category):
-    beneficiary_category = normalize_category(category)
-
-    today = date.today()
-    eligible = []
-
-    for schedule in schedules:
-        status = str(schedule.get("status", "")).strip().lower()
-
-        if status != "published":
-            continue
-
-        schedule_date = get_schedule_date(schedule)
-
-        if schedule_date is None or schedule_date < today:
-            continue
-
-        allowed_categories = schedule.get("eligible_categories")
-
-        if isinstance(allowed_categories, str):
-            allowed_categories = [allowed_categories]
-
-        if not isinstance(allowed_categories, list) or not allowed_categories:
-            schedule_category = normalize_category(
-                schedule.get("category", "General")
-            )
-
-            if schedule_category == "Special":
-                allowed_categories = [
-                    "Senior Citizen",
-                    "Person with Disability"
-                ]
-            else:
-                allowed_categories = [schedule_category]
-
-        normalized_categories = [
-            normalize_category(item)
-            for item in allowed_categories
-        ]
-
-        if beneficiary_category in normalized_categories:
-            eligible.append(schedule)
-
-    eligible.sort(key=schedule_sort_key)
-
-    return eligible
 
 
 # =========================================================
@@ -779,103 +495,199 @@ def get_eligible_schedules(schedules, category):
 # =========================================================
 
 def get_schedule_slots(schedule):
-    slots = []
 
-    for slot in schedule.get("slots", []):
-        if isinstance(slot, dict):
-            label = slot.get("label", "")
+    slots = schedule.get("slots", [])
 
-            if not label:
-                label = (
-                    f"{slot.get('start', '')} - "
-                    f"{slot.get('end', '')}"
-                )
+    if isinstance(slots, dict):
+        slots = list(slots.values())
 
-            if label:
-                slots.append(label)
-
-        elif isinstance(slot, str):
-            slots.append(slot)
+    if not isinstance(slots, list):
+        return []
 
     return slots
 
 
-def get_booked_slot_keys(bookings, shop_id):
-    booked_slots = set()
+def get_slot_label(slot):
 
-    for booking in bookings:
-        if booking.get("status") == "Cancelled":
-            continue
+    if isinstance(slot, dict):
+        return str(
+            slot.get("label")
+            or (
+                str(slot.get("start", ""))
+                + " - "
+                + str(slot.get("end", ""))
+            )
+        ).strip()
 
-        booking_shop = str(
-            booking.get("shop_id", "SHOP001")
-        )
+    return str(slot).strip()
 
-        if booking_shop != str(shop_id):
-            continue
 
-        schedule_id = booking.get("schedule_id", "")
-        slot_time = booking.get("slot_time", "")
+def get_slot_status(slot):
 
-        if schedule_id and slot_time:
-            booked_slots.add((str(schedule_id), str(slot_time)))
+    if isinstance(slot, dict):
+        return str(slot.get("status", "Available"))
 
-    return booked_slots
+    return "Available"
+
+
+def get_booked_slot_labels(db, schedule_id):
+
+    booked = set()
+
+    docs = (
+        db.collection(BOOKING_COLLECTION)
+        .where("schedule_id", "==", schedule_id)
+        .stream()
+    )
+
+    for doc in docs:
+
+        data = doc.to_dict() or {}
+        status = str(data.get("status", "")).lower()
+
+        if status not in ("cancelled", "missed"):
+            booked.add(str(data.get("slot_time", "")))
+
+    return booked
+
+
+def get_slot_display_status(slot, booked_slots):
+
+    label = get_slot_label(slot)
+
+    if label in booked_slots:
+        return "Booked"
+
+    return get_slot_status(slot)
+
+
+def get_available_slot_labels(db, schedule):
+
+    booked_slots = get_booked_slot_labels(db, schedule["id"])
+    available = []
+
+    for slot in get_schedule_slots(schedule):
+
+        label = get_slot_label(slot)
+
+        status = get_slot_display_status(
+            slot,
+            booked_slots
+        ).lower()
+
+        if label and status == "available":
+            available.append(label)
+
+    return available
 
 
 # =========================================================
-# BOOKING LOOKUP
+# LOAD BENEFICIARY BOOKINGS
 # =========================================================
 
-def is_my_booking(booking, beneficiary_details):
-    my_bpl = beneficiary_details["bpl_number"]
-    my_id = beneficiary_details["beneficiary_id"]
+def get_my_bookings(db, beneficiary):
 
-    booking_bpl = str(booking.get("bpl_number", ""))
-    booking_id = str(booking.get("beneficiary_id", ""))
+    beneficiary_id = get_beneficiary_id(beneficiary)
+    identifiers = get_beneficiary_identifiers(beneficiary)
 
-    if my_bpl and booking_bpl == my_bpl:
-        return True
+    bookings = []
 
-    if my_id and booking_id == my_id:
-        return True
+    docs = db.collection(BOOKING_COLLECTION).stream()
 
-    return False
+    for doc in docs:
 
+        data = doc.to_dict() or {}
+        stored_identifiers = set()
 
-def get_my_bookings(bookings, beneficiary_details):
-    my_bookings = [
-        booking for booking in bookings
-        if is_my_booking(booking, beneficiary_details)
-    ]
+        for field in (
+            "bpl_number",
+            "ration_card_number",
+            "beneficiary_id",
+            "user_id",
+            "beneficiary_doc_id",
+            "beneficiary_document_id"
+        ):
 
-    my_bookings.sort(
-        key=lambda item: (
-            str(item.get("schedule_date", "")),
-            str(item.get("slot_time", ""))
-        ),
+            value = data.get(field)
+
+            if value is not None and str(value).strip():
+                stored_identifiers.add(str(value).strip())
+
+        if (
+            stored_identifiers.intersection(identifiers)
+            or (
+                beneficiary_id
+                and str(data.get("beneficiary_id", "")).strip()
+                == beneficiary_id
+            )
+        ):
+            data["id"] = doc.id
+            bookings.append(data)
+
+    bookings.sort(
+        key=lambda item: str(item.get("created_at", "")),
         reverse=True
     )
 
-    return my_bookings
+    return bookings
+
+
+def has_active_booking(bookings):
+
+    active_statuses = ["Booked", "Waiting", "Serving"]
+
+    return any(
+        booking.get("status") in active_statuses
+        for booking in bookings
+    )
 
 
 # =========================================================
-# TOKEN GENERATION
+# TRANSACTION ID AND TOKEN NUMBER
 # =========================================================
 
-def generate_token():
-    return secrets.token_hex(2).upper()
+def generate_transaction_id():
+
+    return (
+        "UPI"
+        + datetime.now().strftime("%Y%m%d%H%M%S")
+        + secrets.token_hex(2).upper()
+    )
 
 
-def generate_booking_id(shop_id, schedule_id, slot_time):
-    raw_value = f"{shop_id}|{schedule_id}|{slot_time}"
+def generate_token_number(db, schedule_id):
 
-    return hashlib.sha256(raw_value.encode()).hexdigest()
+    docs = (
+        db.collection(BOOKING_COLLECTION)
+        .where("schedule_id", "==", schedule_id)
+        .stream()
+    )
+
+    used_numbers = set()
+
+    for doc in docs:
+
+        data = doc.to_dict() or {}
+        token_number = str(
+            data.get("token_number", "")
+        ).strip()
+
+        if token_number.startswith("TKN"):
+            try:
+                used_numbers.add(int(token_number[3:]))
+            except ValueError:
+                continue
+
+    next_number = 1
+
+    while next_number in used_numbers:
+        next_number += 1
+
+    return f"TKN{next_number:03d}"
 
 
 # =========================================================
-# BOOK TOKEN
+# CREATE BOOKING
 # =========================================================
 
 def create_booking(
@@ -884,172 +696,930 @@ def create_booking(
     schedule,
     slot_time,
     selected_items,
-    bookings
+    bookings,
+    transaction_id
 ):
-    if len(selected_items) != 2:
-        raise ValueError(tr("select_two_error"))
 
-    shop_id = beneficiary_details["shop_id"]
+    selected_items = list(dict.fromkeys(
+        FREE_ITEMS + [
+            item for item in selected_items
+            if item in PAID_ITEMS
+        ]
+    ))
 
-    schedule_id = schedule.get(
-        "schedule_id",
-        schedule.get("document_id", "")
+    paid_selected = [
+        item for item in selected_items
+        if item in PAID_ITEMS
+    ]
+
+    if len(paid_selected) != 2:
+        return False, t("choose_two"), None
+
+    if has_active_booking(bookings):
+        return False, t("already_booked"), None
+
+    schedule_date = parse_schedule_date(schedule.get("date"))
+
+    if not schedule_date:
+        return False, "Invalid schedule date.", None
+
+    if schedule_date < date.today():
+        return False, "This schedule date has passed.", None
+
+    beneficiary_id = get_beneficiary_id(beneficiary_details)
+
+    if not beneficiary_id:
+        return False, "Beneficiary ID missing.", None
+
+    available_slots = get_available_slot_labels(db, schedule)
+
+    if slot_time not in available_slots:
+        return False, t("slot_full"), None
+
+    booking_key = (
+        f"{SHOP_ID}|"
+        f"{schedule['id']}|"
+        f"{slot_time}|"
+        f"{beneficiary_id}"
     )
 
-    if not schedule_id:
-        raise ValueError(tr("schedule_missing"))
-
-    schedule_date = get_schedule_date(schedule)
-
-    if schedule_date is None or schedule_date < date.today():
-        raise ValueError(tr("schedule_expired"))
-
-    booked_slots = get_booked_slot_keys(bookings, shop_id)
-
-    if (str(schedule_id), str(slot_time)) in booked_slots:
-        raise ValueError(tr("slot_taken"))
-
-    booking_id = generate_booking_id(
-        shop_id, schedule_id, slot_time
-    )
+    booking_id = hashlib.sha256(
+        booking_key.encode()
+    ).hexdigest()
 
     booking_ref = (
         db.collection(BOOKING_COLLECTION)
         .document(booking_id)
     )
 
+    if booking_ref.get().exists:
+        return False, t("slot_full"), None
+
+    token_number = generate_token_number(
+        db,
+        schedule["id"]
+    )
+
     booking_data = {
-        "beneficiary_name": beneficiary_details["name"],
-        "bpl_number": beneficiary_details["bpl_number"],
-        "beneficiary_id": beneficiary_details["beneficiary_id"],
-        "shop_id": shop_id,
-        "category": beneficiary_details["category"],
-        "schedule_id": schedule_id,
+        "shop_id": SHOP_ID,
+        "beneficiary_id": beneficiary_id,
+        "bpl_number": beneficiary_id,
+
+        "ration_card_number": beneficiary_details.get(
+            "ration_card_number",
+            beneficiary_id
+        ),
+
+        "beneficiary_name": beneficiary_details.get(
+            "name",
+            "Beneficiary"
+        ),
+
+        "category": beneficiary_details.get(
+            "category",
+            "General"
+        ),
+
+        "family_members": beneficiary_details.get(
+            "family_members",
+            1
+        ),
+
+        "schedule_id": schedule["id"],
         "schedule_date": schedule_date.strftime("%Y-%m-%d"),
-        "booking_date": schedule_date.strftime("%Y-%m-%d"),
-        "session": schedule.get("session", ""),
-        "slot_time": slot_time,
-        "token": generate_token(),
-        "items": selected_items,
+        "date": schedule_date.strftime("%Y-%m-%d"),
+        "slot_time": str(slot_time),
+
+        "token_number": token_number,
+
+        "selected_items": selected_items,
+        "paid_items": paid_selected,
+        "free_items": FREE_ITEMS.copy(),
+
         "total_amount": TOTAL_RATION_AMOUNT,
         "status": "Booked",
-        "check_in": False,
+
+        "payment_status": "Paid",
+        "payment_mode": "UPI",
+        "payment_amount": TOTAL_RATION_AMOUNT,
+
+        "transaction_id": transaction_id,
+        "payment_timestamp": datetime.now(),
         "created_at": datetime.now()
     }
 
-    existing = booking_ref.get()
+    booking_ref.set(booking_data)
 
-    if existing.exists:
-        existing_data = existing.to_dict() or {}
+    return True, t("booking_success"), booking_data
 
-        if existing_data.get("status") != "Cancelled":
-            raise ValueError(tr("already_booked"))
 
-        booking_ref.set(booking_data)
+# =========================================================
+# QR CODE GENERATOR
+# =========================================================
+
+def generate_payment_qr(transaction_reference):
+
+    qr_data = (
+        "SMART-RATION-PAYMENT\n"
+        f"Amount: INR {TOTAL_RATION_AMOUNT}\n"
+        f"Reference: {transaction_reference}"
+    )
+
+    qr = qrcode.QRCode(
+        version=2,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=10,
+        border=4
+    )
+
+    qr.add_data(qr_data)
+    qr.make(fit=True)
+
+    image = qr.make_image(
+        fill_color="black",
+        back_color="white"
+    )
+
+    image_bytes = BytesIO()
+    image.save(image_bytes, format="PNG")
+    image_bytes.seek(0)
+
+    return image_bytes
+
+
+# =========================================================
+# DESIGN
+# =========================================================
+
+def apply_beneficiary_design():
+
+    st.markdown(
+        """
+        <style>
+
+        [data-testid="stSidebar"] {
+            display: none;
+        }
+
+        .stApp {
+            background: #f5f8f6;
+        }
+
+        .block-container {
+            max-width: 1250px;
+            padding-top: 1.5rem;
+            padding-bottom: 2rem;
+        }
+
+        .main-header {
+            background: linear-gradient(120deg, #064e3b, #15803d);
+            padding: 26px 30px;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            color: white;
+        }
+
+        .main-header h1 {
+            color: white;
+            margin: 0;
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        .main-header p {
+            color: #dcfce7;
+            margin: 5px 0 0 0;
+            font-size: 15px;
+        }
+
+        .section-heading {
+            color: #14532d;
+            font-size: 22px;
+            font-weight: 700;
+            margin-top: 12px;
+            margin-bottom: 12px;
+        }
+
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            background: white;
+            border: 1px solid #dce9df;
+            border-radius: 12px;
+        }
+
+        div.stButton > button {
+            border-radius: 9px;
+            min-height: 42px;
+            font-weight: 600;
+            border: 1px solid #cbded0;
+        }
+
+        div.stButton > button[kind="primary"] {
+            background: #15803d;
+            color: white;
+            border: none;
+        }
+
+        div.stButton > button[kind="primary"]:hover {
+            background: #166534;
+            color: white;
+        }
+
+        div[data-testid="stMetric"] {
+            background: #f0fdf4;
+            padding: 16px;
+            border: 1px solid #dcfce7;
+            border-radius: 12px;
+        }
+
+        div[data-testid="stRadio"] > div {
+            gap: 8px;
+        }
+
+        div[data-testid="stRadio"] label {
+            background: white;
+            border: 1px solid #dce9df;
+            border-radius: 9px;
+            padding: 8px 13px;
+        }
+
+        hr {
+            border-color: #dce9df;
+        }
+
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+# =========================================================
+# STOCK DATA
+# =========================================================
+
+def get_stock_data(db):
+
+    stock_ref = (
+        db.collection(STOCK_COLLECTION)
+        .document(STOCK_DOCUMENT)
+    )
+
+    stock_doc = stock_ref.get()
+
+    if not stock_doc.exists:
+        return {}, {}
+
+    stock_data = stock_doc.to_dict() or {}
+
+    quantities = stock_data.get("total_stock", {}) or {}
+    units = stock_data.get("stock_units", {}) or {}
+
+    if not isinstance(quantities, dict):
+        quantities = {}
+
+    if not isinstance(units, dict):
+        units = {}
+
+    return quantities, units
+
+
+# =========================================================
+# STOCK DISPLAY
+# =========================================================
+
+def format_stock_quantity(quantity, unit):
+
+    try:
+        quantity = float(quantity or 0)
+    except (ValueError, TypeError):
+        quantity = 0
+
+    if quantity.is_integer():
+        quantity = int(quantity)
+
+    unit_lower = str(unit).strip().lower()
+
+    if unit_lower in ("1 kg packets", "1 kg packet"):
+        return f"{quantity} (1 KG Packets)"
+
+    if unit_lower in ("pieces", "piece"):
+        return f"{quantity} pieces"
+
+    return f"{quantity} {unit}"
+
+
+def show_live_stock(db):
+
+    st.markdown(
+        f'<div class="section-heading">📦 {t("live_stock")}</div>',
+        unsafe_allow_html=True
+    )
+
+    try:
+
+        quantities, units = get_stock_data(db)
+
+        if not quantities:
+            st.info(t("no_stock"))
+            return
+
+        columns = st.columns(3)
+
+        for index, item_name in enumerate(DISPLAY_ORDER):
+
+            quantity = quantities.get(item_name, 0)
+
+            unit = units.get(
+                item_name,
+                STOCK_ITEMS[item_name]
+            )
+
+            display_quantity = format_stock_quantity(
+                quantity,
+                unit
+            )
+
+            try:
+                numeric_quantity = float(quantity or 0)
+            except (ValueError, TypeError):
+                numeric_quantity = 0
+
+            with columns[index % 3]:
+
+                with st.container(border=True):
+
+                    st.markdown(f"**{item_name}**")
+
+                    st.metric(
+                        label=t("stock_available"),
+                        value=display_quantity
+                    )
+
+                    if numeric_quantity <= 0:
+                        st.error(t("out_of_stock"))
+
+                    elif numeric_quantity < 20:
+                        st.warning("⚠️ " + t("limited_stock"))
+
+                    else:
+                        st.success(t("available"))
+
+        st.caption("Live stock is refreshed automatically.")
+
+    except Exception as error:
+        st.error(f"Unable to load stock: {error}")
+
+
+# =========================================================
+# PUBLISHED SCHEDULE DISPLAY
+# =========================================================
+
+def show_published_schedules(db, beneficiary):
+
+    st.markdown(
+        f'<div class="section-heading">📅 {t("published_schedules")}</div>',
+        unsafe_allow_html=True
+    )
+
+    try:
+
+        schedules = get_eligible_schedules(db, beneficiary)
+
+        if not schedules:
+            st.info(t("no_schedule"))
+            return
+
+        for schedule in schedules:
+
+            with st.container(border=True):
+
+                category = schedule.get("category", "General")
+
+                if normalize_category(category) == "special":
+                    category = beneficiary.get("category", "Special")
+
+                st.subheader(
+                    format_schedule_date(schedule.get("date"))
+                )
+
+                st.markdown(
+                    f"**👥 {t('category')}: {category}**"
+                )
+
+                session_name = schedule.get("session", "")
+
+                session_label = (
+                    t("morning")
+                    if session_name == "Morning"
+                    else t("afternoon")
+                )
+
+                start_time = (
+                    schedule.get("start_time")
+                    or schedule.get("opening_time")
+                    or ""
+                )
+
+                end_time = (
+                    schedule.get("end_time")
+                    or schedule.get("closing_time")
+                    or ""
+                )
+
+                st.write(
+                    f"**{session_label}:** {start_time} - {end_time}"
+                )
+
+                duration = schedule.get("slot_duration", "")
+
+                if duration:
+                    st.caption(
+                        f"{t('slot_duration')}: {duration} minutes"
+                    )
+
+    except Exception as error:
+        st.error(f"Unable to load schedules: {error}")
+
+
+# =========================================================
+# DASHBOARD HOME
+# =========================================================
+
+def show_home_content(beneficiary):
+
+    name = beneficiary.get("name", "Beneficiary")
+
+    st.markdown(
+        f'<div class="section-heading">🏠 {t("dashboard")}</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(f"### {t('welcome')}, {name}")
+    st.write(t("dashboard_message"))
+    st.divider()
+
+    with st.container(border=True):
+
+        st.markdown(f"### 👤 {t('profile')}")
+
+        st.write(
+            f"**{t('name')}:** {beneficiary.get('name', '')}"
+        )
+
+        st.write(
+            f"**{t('bpl_number')}:** {get_beneficiary_id(beneficiary)}"
+        )
+
+        st.write(
+            f"**{t('category')}:** {beneficiary.get('category', 'General')}"
+        )
+
+        st.write(
+            f"**Family Members:** {beneficiary.get('family_members', 1)}"
+        )
+
+
+def show_home_page(beneficiary):
+    show_home_content(beneficiary)
+
+
+# =========================================================
+# NOTIFICATION TRANSLATION HELPERS
+# =========================================================
+
+NOTIFICATION_TITLES = {
+    "Stock Updated": {
+        "en": "Stock Updated",
+        "kn": "ಸ್ಟಾಕ್ ನವೀಕರಿಸಲಾಗಿದೆ",
+        "hi": "स्टॉक अपडेट किया गया"
+    },
+    "Low Stock": {
+        "en": "Low Stock Alert",
+        "kn": "ಕಡಿಮೆ ಸ್ಟಾಕ್ ಎಚ್ಚರಿಕೆ",
+        "hi": "कम स्टॉक चेतावनी"
+    },
+    "Out of Stock": {
+        "en": "Out of Stock Alert",
+        "kn": "ಸ್ಟಾಕ್ ಖಾಲಿಯಾಗಿದೆ",
+        "hi": "स्टॉक खत्म"
+    },
+    "Schedule Published": {
+        "en": "New Ration Schedule Published",
+        "kn": "ಹೊಸ ಪಡಿತರ ವೇಳಾಪಟ್ಟಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ",
+        "hi": "नई राशन वितरण समय-सारणी प्रकाशित"
+    },
+    "Booking Update": {
+        "en": "Booking Update",
+        "kn": "ಬುಕಿಂಗ್ ನವೀಕರಣ",
+        "hi": "बुकिंग अपडेट"
+    },
+    "Queue Update": {
+        "en": "Queue Update",
+        "kn": "ಸರತಿ ಸಾಲಿನ ನವೀಕರಣ",
+        "hi": "कतार अपडेट"
+    }
+}
+
+
+ITEM_TRANSLATIONS = {
+    "Rice": {"en": "Rice", "kn": "ಅಕ್ಕಿ", "hi": "चावल"},
+    "Ragi": {"en": "Ragi", "kn": "ರಾಗಿ", "hi": "रागी"},
+    "Wheat": {"en": "Wheat", "kn": "ಗೋಧಿ", "hi": "गेहूं"},
+    "Pulses / Dal": {"en": "Pulses / Dal", "kn": "ಬೇಳೆ", "hi": "दाल"},
+    "Soap": {"en": "Soap", "kn": "ಸಾಬೂನು", "hi": "साबुन"},
+    "Cooking Oil": {"en": "Cooking Oil", "kn": "ಅಡುಗೆ ಎಣ್ಣೆ", "hi": "खाने का तेल"}
+}
+
+
+UNIT_TRANSLATIONS = {
+    "KG": {"en": "KG", "kn": "ಕೆ.ಜಿ.", "hi": "किलो"},
+    "1 KG Packets": {
+        "en": "1 KG Packets",
+        "kn": "1 ಕೆ.ಜಿ. ಪ್ಯಾಕೆಟ್‌ಗಳು",
+        "hi": "1 किलो पैकेट"
+    },
+    "Pieces": {"en": "Pieces", "kn": "ತುಂಡುಗಳು", "hi": "टुकड़े"}
+}
+
+
+def translate_item_name(item, language):
+
+    item = str(item or "")
+
+    return ITEM_TRANSLATIONS.get(
+        item, {}
+    ).get(language, item)
+
+
+def translate_unit_name(unit, language):
+
+    unit = str(unit or "")
+
+    return UNIT_TRANSLATIONS.get(
+        unit, {}
+    ).get(language, unit)
+
+
+def get_notification_identifiers(beneficiary):
+    return get_beneficiary_identifiers(beneficiary)
+
+
+def get_notification_quantity(notification):
+
+    for field in (
+        "new_quantity",
+        "quantity",
+        "updated_quantity",
+        "available_quantity"
+    ):
+
+        value = notification.get(field)
+
+        if value is not None:
+            return value
+
+    return None
+
+
+def translate_stock_notification(notification, language):
+
+    item = (
+        notification.get("item")
+        or notification.get("stock_item")
+        or notification.get("item_name")
+        or notification.get("product")
+        or ""
+    )
+
+    previous_quantity = notification.get(
+        "previous_quantity",
+        notification.get("old_quantity")
+    )
+
+    new_quantity = get_notification_quantity(notification)
+
+    unit = notification.get(
+        "unit",
+        notification.get("stock_unit", "")
+    )
+
+    item_label = translate_item_name(item, language)
+    unit_label = translate_unit_name(unit, language)
+
+    try:
+        numeric_quantity = float(new_quantity or 0)
+    except (ValueError, TypeError):
+        numeric_quantity = None
+
+    category = str(notification.get("category", "")).lower()
+    title_original = str(notification.get("title", "")).lower()
+
+    if (
+        "out" in category
+        or "empty" in category
+        or "out of stock" in title_original
+        or numeric_quantity == 0
+    ):
+        title_key = "Out of Stock"
+
+    elif (
+        "low" in category
+        or "low stock" in title_original
+        or (
+            numeric_quantity is not None
+            and 0 < numeric_quantity < 20
+        )
+    ):
+        title_key = "Low Stock"
 
     else:
-        booking_ref.create(booking_data)
+        title_key = "Stock Updated"
 
-    return booking_data
+    title = NOTIFICATION_TITLES[title_key][language]
+
+    if language == "kn":
+
+        if title_key == "Out of Stock":
+            message = f"{item_label} ಸ್ಟಾಕ್ ಖಾಲಿಯಾಗಿದೆ."
+        elif title_key == "Low Stock":
+            message = f"{item_label} ಸ್ಟಾಕ್ ಕಡಿಮೆಯಾಗಿದೆ."
+        else:
+            message = f"{item_label} ಸ್ಟಾಕ್ ಅನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ."
+
+        if previous_quantity is not None and new_quantity is not None:
+            message += (
+                f"\nಹಿಂದಿನ ಪ್ರಮಾಣ: {previous_quantity} {unit_label}"
+                f"\nಹೊಸ ಪ್ರಮಾಣ: {new_quantity} {unit_label}"
+            )
+        elif new_quantity is not None:
+            message += (
+                f"\nಲಭ್ಯವಿರುವ ಪ್ರಮಾಣ: {new_quantity} {unit_label}"
+            )
+
+    elif language == "hi":
+
+        if title_key == "Out of Stock":
+            message = f"{item_label} का स्टॉक खत्म हो गया है।"
+        elif title_key == "Low Stock":
+            message = f"{item_label} का स्टॉक कम है।"
+        else:
+            message = f"{item_label} का स्टॉक अपडेट किया गया है।"
+
+        if previous_quantity is not None and new_quantity is not None:
+            message += (
+                f"\nपिछली मात्रा: {previous_quantity} {unit_label}"
+                f"\nनई मात्रा: {new_quantity} {unit_label}"
+            )
+        elif new_quantity is not None:
+            message += (
+                f"\nउपलब्ध मात्रा: {new_quantity} {unit_label}"
+            )
+
+    else:
+
+        if title_key == "Out of Stock":
+            message = f"{item_label} is out of stock."
+        elif title_key == "Low Stock":
+            message = f"{item_label} stock is running low."
+        else:
+            message = f"{item_label} stock has been updated."
+
+        if previous_quantity is not None and new_quantity is not None:
+            message += (
+                f"\nPrevious quantity: {previous_quantity} {unit_label}"
+                f"\nUpdated quantity: {new_quantity} {unit_label}"
+            )
+        elif new_quantity is not None:
+            message += (
+                f"\nAvailable quantity: {new_quantity} {unit_label}"
+            )
+
+    return title, message
 
 
-# =========================================================
-# CHECK-IN
-# =========================================================
-
-def check_in_beneficiary(db, booking, beneficiary_details):
-    if not is_my_booking(booking, beneficiary_details):
-        raise ValueError(tr("unauthorized"))
-
-    booking_date = booking.get(
-        "schedule_date",
-        booking.get("booking_date", "")
-    )
-
-    parsed_date = get_schedule_date({"date": booking_date})
-
-    if parsed_date != date.today():
-        raise ValueError(tr("checkin_only_today"))
-
-    if booking.get("status") != "Booked":
-        raise ValueError(tr("checkin_not_allowed"))
-
-    document_id = booking.get("document_id")
-
-    if not document_id:
-        raise ValueError(tr("missing_booking_id"))
-
-    db.collection(BOOKING_COLLECTION).document(document_id).update({
-        "status": "Waiting",
-        "check_in": True,
-        "check_in_time": datetime.now()
-    })
-
-
-# =========================================================
-# NOTIFICATION HELPERS
-# =========================================================
-
-def notification_belongs_to_beneficiary(
+def translate_legacy_schedule_notification(
     notification,
-    beneficiary_details
+    language,
+    db
 ):
-    target_type = str(
-        notification.get("target_type", "all")
-    ).lower()
 
-    target_id = str(
-        notification.get("beneficiary_id", "")
-    )
+    group_id = notification.get("group_id")
 
-    target_bpl = str(
-        notification.get("bpl_number", "")
-    )
+    if not group_id or db is None:
+        return None
 
-    target_shop = str(
-        notification.get("shop_id", "")
-    )
+    try:
 
-    my_id = beneficiary_details["beneficiary_id"]
-    my_bpl = beneficiary_details["bpl_number"]
-    my_shop = beneficiary_details["shop_id"]
-
-    if target_type in ["all", "everyone", "all_beneficiaries"]:
-        return True
-
-    if target_type in ["shop", "shop_beneficiaries"]:
-        return bool(my_shop) and target_shop == my_shop
-
-    if target_type in ["individual", "beneficiary", "selected"]:
-        return (
-            (target_id and target_id == my_id)
-            or
-            (target_bpl and target_bpl == my_bpl)
+        docs = (
+            db.collection(SCHEDULE_COLLECTION)
+            .where("group_id", "==", group_id)
+            .stream()
         )
 
-    if target_id or target_bpl:
-        return (
-            (target_id and target_id == my_id)
-            or
-            (target_bpl and target_bpl == my_bpl)
+        schedules = [doc.to_dict() or {} for doc in docs]
+
+        if not schedules:
+            return None
+
+        schedules.sort(
+            key=lambda item: (
+                str(item.get("date", "")),
+                0 if item.get("session") == "Morning" else 1
+            )
         )
 
-    return False
+        lines = []
+
+        for schedule in schedules:
+
+            parsed_date = parse_schedule_date(schedule.get("date"))
+
+            date_text = (
+                parsed_date.strftime("%d %B %Y")
+                if parsed_date
+                else str(schedule.get("date", ""))
+            )
+
+            day = schedule.get("day", "")
+            session = schedule.get("session", "")
+            start_time = schedule.get("start_time", "")
+            end_time = schedule.get("end_time", "")
+            category = schedule.get("category", "")
+
+            if category == "General":
+                category_text = {
+                    "en": "General",
+                    "kn": "ಸಾಮಾನ್ಯ",
+                    "hi": "सामान्य"
+                }[language]
+            else:
+                category_text = {
+                    "en": "Senior Citizens and Persons with Disabilities",
+                    "kn": "ಹಿರಿಯ ನಾಗರಿಕರು ಮತ್ತು ವಿಕಲಚೇತನರು",
+                    "hi": "वरिष्ठ नागरिक और दिव्यांग व्यक्ति"
+                }[language]
+
+            session_text = {
+                "Morning": {
+                    "en": "Morning",
+                    "kn": "ಬೆಳಿಗ್ಗೆ",
+                    "hi": "सुबह"
+                },
+                "Afternoon": {
+                    "en": "Afternoon",
+                    "kn": "ಮಧ್ಯಾಹ್ನ",
+                    "hi": "दोपहर"
+                }
+            }.get(session, {}).get(language, session)
+
+            lines.append(
+                f"{day}: {date_text} | {category_text} | "
+                f"{session_text}: {start_time} - {end_time}"
+            )
+
+        if language == "kn":
+            return (
+                "ಹೊಸ ಪಡಿತರ ವೇಳಾಪಟ್ಟಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ",
+                "ಹೊಸ ಪಡಿತರ ವಿತರಣಾ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಪ್ರಕಟಿಸಲಾಗಿದೆ. "
+                "ಟೋಕನ್ ಬುಕ್ ಮಾಡುವ ಮೊದಲು ನಿಮಗೆ ಅನ್ವಯಿಸುವ ದಿನಾಂಕ "
+                "ಮತ್ತು ಸಮಯವನ್ನು ಪರಿಶೀಲಿಸಿ.\n\n"
+                + "\n".join(lines)
+            )
+
+        if language == "hi":
+            return (
+                "नई राशन वितरण समय-सारणी प्रकाशित",
+                "नई राशन वितरण समय-सारणी प्रकाशित की गई है। "
+                "टोकन बुक करने से पहले अपनी पात्र तारीख और समय "
+                "जांच लें।\n\n"
+                + "\n".join(lines)
+            )
+
+        return (
+            "New Ration Schedule Published",
+            "A new ration distribution schedule has been published. "
+            "Please check your eligible date and session before "
+            "booking your token.\n\n"
+            + "\n".join(lines)
+        )
+
+    except Exception:
+        return None
 
 
-def load_my_notifications(db, beneficiary_details):
-    documents = db.collection(NOTIFICATION_COLLECTION).stream()
+def get_translated_notification(notification, db=None):
+
+    language = get_language()
+
+    saved_translations = notification.get("translations", {})
+
+    if isinstance(saved_translations, dict):
+
+        selected = saved_translations.get(language, {})
+
+        if isinstance(selected, dict):
+
+            saved_title = selected.get("title")
+            saved_message = selected.get("message")
+
+            if saved_title and saved_message:
+                return saved_title, saved_message
+
+    category = str(notification.get("category", "")).strip().lower()
+    original_title = str(notification.get("title", "")).strip()
+
+    combined_type = f"{category} {original_title}".lower()
+
+    stock_fields_present = any(
+        notification.get(field) is not None
+        for field in (
+            "item",
+            "stock_item",
+            "item_name",
+            "new_quantity",
+            "quantity",
+            "updated_quantity"
+        )
+    )
+
+    if stock_fields_present or "stock" in combined_type:
+        return translate_stock_notification(notification, language)
+
+    if "schedule" in combined_type or notification.get("group_id"):
+
+        translated_schedule = translate_legacy_schedule_notification(
+            notification,
+            language,
+            db
+        )
+
+        if translated_schedule:
+            return translated_schedule
+
+    title_key = None
+
+    for key in NOTIFICATION_TITLES:
+
+        if (
+            original_title.lower() == key.lower()
+            or category == key.lower()
+            or key.lower() in combined_type
+        ):
+            title_key = key
+            break
+
+    if title_key:
+        title = NOTIFICATION_TITLES[title_key][language]
+    else:
+        title = original_title
+
+    message = notification.get("message", "")
+
+    if not message and title_key == "Schedule Published":
+        message = {
+            "en": "A new ration distribution schedule has been published.",
+            "kn": "ಹೊಸ ಪಡಿತರ ವಿತರಣಾ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಪ್ರಕಟಿಸಲಾಗಿದೆ.",
+            "hi": "नई राशन वितरण समय-सारणी प्रकाशित की गई है।"
+        }[language]
+
+    return title, message
+
+
+# =========================================================
+# LOAD BENEFICIARY NOTIFICATIONS
+# =========================================================
+
+def load_notifications(db, beneficiary):
+
+    identifiers = get_notification_identifiers(beneficiary)
+
+    if not identifiers:
+        return []
 
     notifications = []
 
-    for document in documents:
-        data = document.to_dict() or {}
-        data["document_id"] = document.id
+    docs = db.collection(NOTIFICATION_COLLECTION).stream()
 
-        if notification_belongs_to_beneficiary(
-            data,
-            beneficiary_details
+    for doc in docs:
+
+        data = doc.to_dict() or {}
+        stored_identifiers = set()
+
+        for field in (
+            "beneficiary_id",
+            "bpl_number",
+            "ration_card_number",
+            "user_id",
+            "beneficiary_doc_id",
+            "beneficiary_document_id"
         ):
+
+            value = data.get(field)
+
+            if value is not None and str(value).strip():
+                stored_identifiers.add(str(value).strip())
+
+        if identifiers.intersection(stored_identifiers):
+            data["id"] = doc.id
             notifications.append(data)
 
     notifications.sort(
@@ -1060,927 +1630,608 @@ def load_my_notifications(db, beneficiary_details):
     return notifications
 
 
-def format_notification_time(value):
+# =========================================================
+# MARK NOTIFICATION AS READ
+# =========================================================
+
+def mark_notification_as_read(db, notification_id):
+
+    (
+        db.collection(NOTIFICATION_COLLECTION)
+        .document(notification_id)
+        .update({
+            "is_read": True,
+            "read_at": datetime.now()
+        })
+    )
+
+
+# =========================================================
+# NOTIFICATION DATE FORMAT
+# =========================================================
+
+def format_notification_date(value):
+
     if not value:
-        return tr("recently")
+        return ""
 
     if hasattr(value, "strftime"):
-        return value.strftime("%d %b %Y, %I:%M %p")
+        return value.strftime("%d %B %Y, %I:%M %p")
 
-    try:
-        parsed = datetime.fromisoformat(
-            str(value).replace("Z", "+00:00")
-        )
+    if hasattr(value, "to_datetime"):
 
-        return parsed.strftime("%d %b %Y, %I:%M %p")
-
-    except (ValueError, TypeError):
-        return str(value)
-
-
-def mark_notification_read(db, notification_id):
-    db.collection(NOTIFICATION_COLLECTION).document(
-        notification_id
-    ).update({
-        "is_read": True,
-        "read_at": datetime.now()
-    })
-
-
-def mark_all_notifications_read(db, notifications):
-    batch = db.batch()
-
-    for notification in notifications:
-        if not notification.get("is_read", False):
-            ref = (
-                db.collection(NOTIFICATION_COLLECTION)
-                .document(notification["document_id"])
+        try:
+            return value.to_datetime().strftime(
+                "%d %B %Y, %I:%M %p"
             )
+        except Exception:
+            pass
 
-            batch.update(ref, {
-                "is_read": True,
-                "read_at": datetime.now()
-            })
-
-    batch.commit()
+    return str(value)
 
 
 # =========================================================
-# MULTILINGUAL NOTIFICATION DISPLAY
+# SHOW NOTIFICATIONS
 # =========================================================
 
-def get_translated_notification(notification):
-    """
-    Display the notification in the beneficiary's
-    currently selected language.
-
-    Kannada/Hindi notifications will never fall back
-    to the original English title or message.
-    """
-
-    # Get the selected language
-    language = (
-        st.session_state.get("beneficiary_language")
-        or st.session_state.get("language")
-        or "en"
-    )
-
-    # Normalize language values
-    language_map = {
-        "English": "en",
-        "ಕನ್ನಡ": "kn",
-        "हिन्दी": "hi",
-        "en": "en",
-        "kn": "kn",
-        "hi": "hi"
-    }
-
-    language = language_map.get(
-        str(language).strip(),
-        "en"
-    )
-
-    # Localized fallback messages
-    fallback_text = {
-        "en": {
-            "title": "SmartRation AI Notification",
-            "message": (
-                "This notification is not available "
-                "in your selected language."
-            )
-        },
-
-        "kn": {
-            "title": "SmartRation AI ಅಧಿಸೂಚನೆ",
-            "message": (
-                "ಈ ಅಧಿಸೂಚನೆಯು ನೀವು ಆಯ್ಕೆ ಮಾಡಿದ "
-                "ಭಾಷೆಯಲ್ಲಿ ಲಭ್ಯವಿಲ್ಲ."
-            )
-        },
-
-        "hi": {
-            "title": "SmartRation AI सूचना",
-            "message": (
-                "यह सूचना आपकी चुनी हुई भाषा में "
-                "उपलब्ध नहीं है।"
-            )
-        }
-    }
-
-    # Read notification translations safely
-    translations = notification.get(
-        "translations",
-        {}
-    )
-
-    if not isinstance(translations, dict):
-        translations = {}
-
-    selected_translation = translations.get(
-        language,
-        {}
-    )
-
-    if not isinstance(selected_translation, dict):
-        selected_translation = {}
-
-    # Get selected language title and message
-    title = selected_translation.get("title")
-    message = selected_translation.get("message")
-
-    # Only English can use old top-level fields
-    if language == "en":
-
-        title = (
-            title
-            or notification.get("title")
-        )
-
-        message = (
-            message
-            or notification.get("message")
-        )
-
-    # Kannada/Hindi use localized fallback
-    # instead of English when translation is missing
-    title = (
-        title
-        or fallback_text[language]["title"]
-    )
-
-    message = (
-        message
-        or fallback_text[language]["message"]
-    )
-
-    return str(title), str(message)
-
-
-def translated_notification_category(category):
-    category = str(category or "General")
-
-    mapping = {
-        "Announcement": "announcement",
-        "General": "general"
-    }
-
-    key = mapping.get(category)
-
-    if key:
-        return tr(key)
-
-    return category
-
-
-# =========================================================
-# NOTIFICATION PAGE
-# =========================================================
-
-def show_notifications(db, beneficiary_details):
+def show_notifications(db, beneficiary):
 
     st.markdown(
-        f'<div class="section-heading">{tr("notifications_heading")}</div>',
+        f'<div class="section-heading">🔔 {t("notifications")}</div>',
         unsafe_allow_html=True
     )
 
-    try:
-        notifications = load_my_notifications(
-            db,
-            beneficiary_details
-        )
+    notifications = load_notifications(db, beneficiary)
 
-    except Exception as error:
-        st.error(f"{tr('notification_error')}: {error}")
+    if not notifications:
+        st.info(t("no_notifications"))
         return
 
-    unread_notifications = [
-        item for item in notifications
-        if not item.get("is_read", False)
-    ]
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric(
-        tr("total_notifications"),
-        len(notifications)
+    unread_count = sum(
+        1 for notification in notifications
+        if not notification.get("is_read", False)
     )
 
-    col2.metric(
-        tr("unread"),
-        len(unread_notifications)
-    )
+    read_count = len(notifications) - unread_count
 
-    col3.metric(
-        tr("read"),
-        len(notifications) - len(unread_notifications)
-    )
+    count_col1, count_col2 = st.columns(2)
 
-    st.write("")
+    with count_col1:
+        st.metric(t("unread"), unread_count)
 
-    filter_col, action_col = st.columns([3, 1])
-
-    with filter_col:
-        selected_filter = st.radio(
-            tr("show_notifications"),
-            [tr("all"), tr("unread")],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="notification_filter"
-        )
-
-    with action_col:
-        if unread_notifications:
-            if st.button(
-                tr("mark_all_read"),
-                use_container_width=True
-            ):
-                try:
-                    mark_all_notifications_read(
-                        db,
-                        notifications
-                    )
-
-                    st.success(tr("read_marked"))
-                    st.rerun()
-
-                except Exception as error:
-                    st.error(
-                        f"{tr('notification_update_error')}: {error}"
-                    )
-
-    if selected_filter == tr("unread"):
-        displayed_notifications = unread_notifications
-    else:
-        displayed_notifications = notifications
+    with count_col2:
+        st.metric(t("read"), read_count)
 
     st.divider()
 
-    if not displayed_notifications:
-        st.info(tr("no_notifications"))
-        return
+    for notification in notifications:
 
-    for notification in displayed_notifications:
-
-        is_read = notification.get("is_read", False)
-
-        # Get title and message in selected language.
         title, message = get_translated_notification(
-            notification
+            notification,
+            db
         )
 
-        created_at = format_notification_time(
-            notification.get("created_at")
-        )
-
-        category = translated_notification_category(
-            notification.get("category", "General")
-        )
+        is_read = bool(notification.get("is_read", False))
 
         with st.container(border=True):
 
-            info_col, time_col, status_col = st.columns([5, 2, 1])
+            if is_read:
+                st.caption("✅ " + t("read"))
+            else:
+                st.caption("🔵 " + t("unread"))
 
-            with info_col:
-                st.markdown(
-                    f"**{'📢' if notification.get('category') == 'Announcement' else '🔔'} {title}**"
-                )
+            st.markdown(f"**{title}**")
 
+            if message:
                 st.write(message)
 
+            created_at = format_notification_date(
+                notification.get("created_at")
+            )
+
+            if created_at:
                 st.caption(
-                    f"{tr('category_label')}: {category}"
+                    f"{t('notification_date')}: {created_at}"
                 )
 
-            with time_col:
-                st.caption(tr("date_time"))
-                st.write(created_at)
-
-            with status_col:
-                if is_read:
-                    st.caption(f"✓ {tr('read')}")
-                else:
-                    st.success(tr("new"))
-
             if not is_read:
+
                 if st.button(
-                    tr("mark_read"),
-                    key=f"read_{notification['document_id']}"
+                    "✓ " + t("mark_read"),
+                    key=f"mark_read_{notification['id']}",
+                    use_container_width=True
                 ):
+
                     try:
-                        mark_notification_read(
+
+                        mark_notification_as_read(
                             db,
-                            notification["document_id"]
+                            notification["id"]
                         )
 
+                        st.success(t("read"))
                         st.rerun()
 
                     except Exception as error:
                         st.error(
-                            f"{tr('notification_read_error')}: {error}"
+                            f"Unable to update notification: {error}"
                         )
 
 
 # =========================================================
-# LIVE STOCK
+# BOOKING PAGE
 # =========================================================
 
-def format_stock_timestamp(value):
-    if not value:
-        return tr("not_available")
-
-    if hasattr(value, "strftime"):
-        return value.strftime("%d-%m-%Y | %I:%M %p")
-
-    try:
-        parsed = datetime.fromisoformat(
-            str(value).replace("Z", "+00:00")
-        )
-
-        return parsed.strftime("%d-%m-%Y | %I:%M %p")
-
-    except (ValueError, TypeError):
-        return str(value)
-
-
-def show_live_stock_content(db):
+def show_booking_page(db, beneficiary):
 
     st.markdown(
-        f'<div class="section-heading">{tr("stock_heading")}</div>',
+        f'<div class="section-heading">🎟️ {t("book_token")}</div>',
         unsafe_allow_html=True
     )
 
-    try:
-        stock_ref = (
-            db.collection(STOCK_COLLECTION)
-            .document(STOCK_DOCUMENT)
-        )
+    bookings = get_my_bookings(db, beneficiary)
 
-        stock_snapshot = stock_ref.get()
+    if has_active_booking(bookings):
+        st.warning(t("already_booked"))
+        return
 
-        if not stock_snapshot.exists:
-            st.info(tr("stock_not_updated"))
-            return
-
-        stock_document = stock_snapshot.to_dict() or {}
-
-        stock_items = stock_document.get("total_stock", {})
-
-        if not isinstance(stock_items, dict):
-            stock_items = {}
-
-        items = [
-            ("rice", "Rice", tr("kg")),
-            ("ragi", "Ragi", tr("kg")),
-            ("wheat", "Wheat", tr("kg")),
-            ("pulses", "Pulses / Dal", tr("packets")),
-            ("soap", "Soap", tr("pieces")),
-            ("oil", "Cooking Oil", tr("packets"))
-        ]
-
-        columns = st.columns(3)
-
-        for index, (
-            translation_key,
-            firebase_key,
-            unit
-        ) in enumerate(items):
-
-            quantity = stock_items.get(firebase_key, 0)
-
-            try:
-                quantity = float(quantity)
-            except (ValueError, TypeError):
-                quantity = 0
-
-            quantity_text = (
-                str(int(quantity))
-                if quantity.is_integer()
-                else f"{quantity:g}"
-            )
-
-            with columns[index % 3]:
-                st.metric(
-                    label=tr(translation_key),
-                    value=f"{quantity_text} {unit}"
-                )
-
-        st.divider()
-
-        st.caption(
-            f"{tr('last_updated')}: "
-            f"{format_stock_timestamp(stock_document.get('updated_at'))}"
-        )
-
-        st.success(tr("stock_synced"))
-        st.caption(tr("stock_refresh"))
-
-    except Exception as error:
-        st.error(f"{tr('stock_error')}: {error}")
-
-
-def show_live_stock(db):
-
-    if hasattr(st, "fragment"):
-
-        @st.fragment(run_every="2s")
-        def live_stock_fragment():
-            show_live_stock_content(db)
-
-        live_stock_fragment()
-
-    else:
-        show_live_stock_content(db)
-
-        if st.button(tr("refresh_stock")):
-            st.rerun()
-
-
-# =========================================================
-# DASHBOARD HOME
-# =========================================================
-
-def show_home(beneficiary_details, schedules, bookings):
-
-    st.markdown(
-        f'<div class="section-heading">{tr("dashboard")}</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown(
-        f"### {tr('welcome')}, {beneficiary_details['name']}!"
-    )
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.write(
-            f"**{tr('category')}:** "
-            f"{translated_category(beneficiary_details['category'])}"
-        )
-
-    with col2:
-        st.write(
-            f"**{tr('bpl_number')}:** "
-            f"{beneficiary_details['bpl_number']}"
-        )
-
-    my_bookings = get_my_bookings(
-        bookings,
-        beneficiary_details
-    )
-
-    active_bookings = [
-        item for item in my_bookings
-        if item.get("status") in [
-            "Booked", "Waiting", "Serving"
-        ]
-    ]
-
-    unique_dates = {
-        get_schedule_date(schedule)
-        for schedule in schedules
-        if get_schedule_date(schedule) is not None
-    }
-
-    col1, col2, col3 = st.columns(3)
-
-    col1.metric(tr("available_schedules"), len(unique_dates))
-    col2.metric(tr("my_bookings"), len(my_bookings))
-    col3.metric(tr("active_tickets"), len(active_bookings))
-
-    st.divider()
-
-    st.subheader(tr("schedule_heading"))
+    schedules = get_eligible_schedules(db, beneficiary)
 
     if not schedules:
-        st.info(tr("no_schedule"))
+        st.info(t("no_schedule"))
         return
 
-    schedules_by_date = {}
+    schedule_labels = {}
 
     for schedule in schedules:
-        schedule_date = get_schedule_date(schedule)
 
-        if schedule_date is None:
-            continue
+        session = schedule.get("session", "")
 
-        schedules_by_date.setdefault(
-            schedule_date, []
-        ).append(schedule)
-
-    for schedule_date in sorted(schedules_by_date.keys()):
-
-        date_schedules = schedules_by_date[schedule_date]
-        date_schedules.sort(key=schedule_sort_key)
-
-        st.markdown(
-            f"### 📅 {format_date(schedule_date)}"
-        )
-
-        for schedule in date_schedules:
-
-            with st.container(border=True):
-
-                info_col, session_col, slots_col = st.columns([3, 2, 1])
-
-                with info_col:
-                    st.markdown(
-                        f"**{schedule.get('day', 'Distribution Day')}**"
-                    )
-
-                    st.write(
-                        f"📅 {format_date(schedule.get('date', ''))}"
-                    )
-
-                with session_col:
-                    st.write(
-                        f"🕒 {translated_session(schedule.get('session', ''))}"
-                    )
-
-                    st.caption(
-                        f"{schedule.get('start_time', '')} - "
-                        f"{schedule.get('end_time', '')}"
-                    )
-
-                with slots_col:
-                    st.metric(
-                        tr("total_slots"),
-                        schedule.get(
-                            "total_slots",
-                            len(schedule.get("slots", []))
-                        )
-                    )
-
-
-# =========================================================
-# BOOK TOKEN PAGE
-# =========================================================
-
-def show_booking_page(
-    db,
-    beneficiary_details,
-    schedules,
-    bookings
-):
-
-    st.markdown(
-        f'<div class="section-heading">{tr("book_heading")}</div>',
-        unsafe_allow_html=True
-    )
-
-    eligible_schedules = get_eligible_schedules(
-        schedules,
-        beneficiary_details["category"]
-    )
-
-    if not eligible_schedules:
-        st.warning(tr("no_schedule"))
-        return
-
-    my_bookings = get_my_bookings(
-        bookings,
-        beneficiary_details
-    )
-
-    active_bookings = [
-        item for item in my_bookings
-        if item.get("status") in [
-            "Booked", "Waiting", "Serving"
-        ]
-    ]
-
-    if active_bookings:
-        st.warning(tr("active_booking"))
-        return
-
-    schedule_options = {}
-
-    for schedule in eligible_schedules:
         label = (
-            f"{schedule.get('day', '')} | "
-            f"{format_date(schedule.get('date', ''))} | "
-            f"{translated_session(schedule.get('session', ''))} | "
-            f"{schedule.get('start_time', '')} - "
-            f"{schedule.get('end_time', '')}"
+            format_schedule_date(schedule.get("date"))
+            + " | "
+            + session
+            + " | "
+            + str(schedule.get("category", ""))
         )
 
-        schedule_options[label] = schedule
+        schedule_labels[label] = schedule
 
-    selected_schedule_label = st.selectbox(
-        tr("select_schedule"),
-        list(schedule_options.keys())
+    selected_label = st.selectbox(
+        t("select_schedule"),
+        list(schedule_labels.keys()),
+        key="booking_schedule_selector"
     )
 
-    selected_schedule = schedule_options[selected_schedule_label]
+    schedule = schedule_labels[selected_label]
 
-    slot_duration = selected_schedule.get("slot_duration", 10)
+    st.markdown("### 📅 " + t("published_schedules"))
 
-    st.info(
-        f"{tr('your_category')}: "
-        f"{translated_category(beneficiary_details['category'])} | "
-        f"{tr('slot_duration')}: "
-        f"{slot_duration} {tr('minutes')}"
+    st.subheader(
+        format_schedule_date(schedule.get("date"))
     )
 
-    all_slots = get_schedule_slots(selected_schedule)
+    category = schedule.get("category", "General")
 
-    schedule_id = selected_schedule.get(
-        "schedule_id",
-        selected_schedule.get("document_id", "")
+    if normalize_category(category) == "special":
+        category = beneficiary.get("category", "Special")
+
+    st.write(f"**👥 {t('category')}: {category}**")
+
+    session_name = schedule.get("session", "")
+
+    session_label = (
+        t("morning")
+        if session_name == "Morning"
+        else t("afternoon")
     )
 
-    booked_slots = get_booked_slot_keys(
-        bookings,
-        beneficiary_details["shop_id"]
+    start_time = (
+        schedule.get("start_time")
+        or schedule.get("opening_time")
+        or ""
     )
 
-    available_slots = [
-        slot for slot in all_slots
-        if (str(schedule_id), str(slot)) not in booked_slots
-    ]
+    end_time = (
+        schedule.get("end_time")
+        or schedule.get("closing_time")
+        or ""
+    )
+
+    st.write(
+        f"**{t('session_time')}:** "
+        f"{session_label} | {start_time} - {end_time}"
+    )
+
+    duration = schedule.get("slot_duration", 10)
+
+    st.caption(f"{t('slot_duration')}: {duration} minutes")
+
+    available_slots = get_available_slot_labels(db, schedule)
 
     if not available_slots:
-        st.error(tr("all_booked"))
+        st.warning("No available time slots for this session.")
         return
 
-    selected_slot = st.selectbox(
-        tr("select_slot"),
-        available_slots
+    slot_time = st.selectbox(
+        t("select_slot"),
+        available_slots,
+        key=f"available_slot_{schedule['id']}"
     )
 
     st.divider()
 
-    st.subheader(tr("ration_selection"))
-    st.write(tr("choose_two"))
-
-    selected_items = st.multiselect(
-        tr("paid_items"),
-        options=PAID_ITEMS,
-        max_selections=2,
-        format_func=translated_item
-    )
-
-    st.markdown(f"**{tr('free_items')}**")
+    st.markdown(f"### {t('free_items')}")
 
     free_col1, free_col2 = st.columns(2)
 
     with free_col1:
-        st.success(tr("rice_free"))
+        st.checkbox(
+            "Rice",
+            value=True,
+            disabled=True,
+            key="free_rice"
+        )
 
     with free_col2:
-        st.success(tr("ragi_free"))
+        st.checkbox(
+            "Ragi",
+            value=True,
+            disabled=True,
+            key="free_ragi"
+        )
 
-    st.metric(tr("total"), f"₹{TOTAL_RATION_AMOUNT}")
+    selected_items = FREE_ITEMS.copy()
 
-    if len(selected_items) != 2:
-        st.info(tr("select_two_error"))
+    st.divider()
+
+    st.markdown(f"### {t('paid_items')}")
+
+    paid_col1, paid_col2 = st.columns(2)
+
+    for index, item in enumerate(PAID_ITEMS):
+
+        with (paid_col1 if index % 2 == 0 else paid_col2):
+
+            if st.checkbox(
+                item,
+                key=f"paid_item_{item}"
+            ):
+                selected_items.append(item)
+
+    paid_selected = [
+        item for item in selected_items
+        if item in PAID_ITEMS
+    ]
+
+    st.write(f"{len(paid_selected)} / 2 paid items selected")
+
+    st.divider()
+
+    st.write(
+        f"{t('total_amount')}: ₹{TOTAL_RATION_AMOUNT}"
+    )
 
     if st.button(
-        tr("book_button"),
+        t("confirm_booking"),
         type="primary",
-        use_container_width=True,
-        disabled=(len(selected_items) != 2)
+        use_container_width=True
     ):
-        try:
-            booking = create_booking(
-                db,
-                beneficiary_details,
-                selected_schedule,
-                selected_slot,
-                selected_items,
-                bookings
-            )
 
-            st.success(tr("success"))
-            st.balloons()
+        if len(paid_selected) != 2:
+            st.error(t("choose_two"))
 
-            st.markdown(
-                f"""
-                ### 🎟️ {tr('token')}: {booking['token']}
+        else:
 
-                **{tr('date')}:** {format_date(booking['schedule_date'])}
+            st.session_state["payment_pending"] = {
+                "schedule": schedule,
+                "slot_time": slot_time,
+                "selected_items": selected_items
+            }
 
-                **{tr('session')}:** {translated_session(booking['session'])}
-
-                **{tr('time')}:** {booking['slot_time']}
-
-                **{tr('items')}:** {', '.join(translated_item(i) for i in booking['items'])}
-
-                **{tr('total')}:** ₹{booking['total_amount']}
-
-                **{tr('status')}:** {translated_status('Booked')}
-                """
-            )
-
+            st.session_state["selected_page"] = "payment"
             st.rerun()
 
-        except Exception as error:
-            st.error(f"{tr('booking_failed')}: {error}")
-
 
 # =========================================================
-# MY TICKET PAGE
+# PAYMENT PAGE
 # =========================================================
 
-def show_my_ticket(
-    db,
-    beneficiary_details,
-    bookings
-):
+def show_payment_page(db, beneficiary):
 
     st.markdown(
-        f'<div class="section-heading">{tr("my_ticket")}</div>',
+        f'<div class="section-heading">💳 {t("payment_title")}</div>',
         unsafe_allow_html=True
     )
 
-    my_bookings = get_my_bookings(
-        bookings,
-        beneficiary_details
-    )
+    pending = st.session_state.get("payment_pending")
 
-    if not my_bookings:
-        st.info(tr("no_ticket"))
+    if not pending:
+
+        st.error("No pending payment found.")
+
+        if st.button("Back to Booking"):
+            st.session_state["selected_page"] = "book"
+            st.rerun()
+
         return
 
-    for booking in my_bookings:
+    pending["selected_items"] = list(dict.fromkeys(
+        FREE_ITEMS + [
+            item for item in pending.get("selected_items", [])
+            if item in PAID_ITEMS
+        ]
+    ))
 
-        with st.container(border=True):
+    payment_reference = st.session_state.get(
+        "payment_reference"
+    )
 
-            top_col, status_col = st.columns([4, 1])
+    if not payment_reference:
+        payment_reference = generate_transaction_id()
+        st.session_state["payment_reference"] = payment_reference
 
-            with top_col:
-                st.markdown(
-                    f"### 🎟️ {tr('token')}: "
-                    f"{booking.get('token', 'N/A')}"
-                )
+    with st.container(border=True):
 
-            with status_col:
-                st.write(
-                    f"**{translated_status(booking.get('status', 'Booked'))}**"
-                )
+        st.markdown(f"### {t('payment_summary')}")
 
-            col1, col2, col3 = st.columns(3)
+        st.write(
+            f"**{t('total_amount')}:** ₹{TOTAL_RATION_AMOUNT}"
+        )
 
-            with col1:
-                st.caption(tr("date"))
+        st.write(
+            f"**{t('payment_mode')}:** UPI"
+        )
 
-                st.write(
-                    format_date(
-                        booking.get(
-                            "schedule_date",
-                            booking.get("booking_date", "")
-                        )
-                    )
-                )
+        st.write(
+            f"**{t('beneficiary')}:** {beneficiary.get('name', '')}"
+        )
 
-            with col2:
-                st.caption(tr("session"))
+        st.write(
+            f"**{t('items')}:** {', '.join(pending['selected_items'])}"
+        )
 
-                st.write(
-                    translated_session(booking.get("session", ""))
-                )
+        st.write(
+            f"**{t('date')}:** "
+            f"{format_schedule_date(pending['schedule'].get('date'))}"
+        )
 
-            with col3:
-                st.caption(tr("time"))
-                st.write(booking.get("slot_time", ""))
+        st.write(
+            f"**{t('time')}:** {pending['slot_time']}"
+        )
 
-            translated_items = [
-                translated_item(item)
-                for item in booking.get("items", [])
-            ]
+    st.divider()
 
-            st.write(
-                f"**{tr('items')}:** "
-                f"{', '.join(translated_items)}"
-            )
+    st.markdown(f"### 📱 {t('scan_pay')}")
 
-            st.write(
-                f"**{tr('amount')}:** "
-                f"₹{booking.get('total_amount', 100)}"
-            )
+    qr_col1, qr_col2, qr_col3 = st.columns([1, 2, 1])
 
-            status = booking.get("status", "Booked")
+    with qr_col2:
 
-            if status == "Booked":
+        qr_image = generate_payment_qr(payment_reference)
 
-                booking_date = get_schedule_date({
-                    "date": booking.get(
-                        "schedule_date",
-                        booking.get("booking_date", "")
-                    )
-                })
+        st.image(
+            qr_image,
+            caption=t("scan_instruction"),
+            use_container_width=True
+        )
 
-                if booking_date == date.today():
+        st.write(
+            f"**{t('payment_reference')}:**"
+        )
 
-                    if st.button(
-                        f"📍 {tr('checkin')}",
-                        key=f"checkin_{booking['document_id']}",
-                        use_container_width=True
-                    ):
-                        try:
-                            check_in_beneficiary(
-                                db,
-                                booking,
-                                beneficiary_details
-                            )
+        st.code(payment_reference)
 
-                            st.success(tr("checkin_success"))
-                            st.rerun()
+        st.markdown(
+            f"<h2 style='text-align:center;color:#15803d;'>₹100</h2>",
+            unsafe_allow_html=True
+        )
 
-                        except Exception as error:
-                            st.error(
-                                f"{tr('checkin_failed')}: {error}"
-                            )
+    st.divider()
 
-                else:
-                    st.info(tr("checkin_date"))
+    if st.button(
+        t("pay_now"),
+        type="primary",
+        use_container_width=True
+    ):
 
-            elif status == "Waiting":
-                st.info(tr("waiting_message"))
+        transaction_id = payment_reference
 
-            elif status == "Serving":
-                st.success(tr("serving_message"))
+        success, message, booking = create_booking(
+            db,
+            beneficiary,
+            pending["schedule"],
+            pending["slot_time"],
+            pending["selected_items"],
+            get_my_bookings(db, beneficiary),
+            transaction_id
+        )
 
-            elif status == "Completed":
-                st.success(tr("completed_message"))
+        if success:
 
-            elif status == "Missed":
-                st.warning(tr("missed_message"))
+            st.session_state["payment_success"] = {
+                "transaction_id": transaction_id,
+                "booking": booking
+            }
 
-            elif status == "Cancelled":
-                st.error(tr("cancelled_message"))
+            st.session_state.pop("payment_pending", None)
+            st.session_state.pop("payment_reference", None)
+
+            st.session_state["selected_page"] = "ticket"
+
+            st.success(t("payment_success"))
+            st.rerun()
+
+        else:
+            st.error(message)
 
 
 # =========================================================
-# MY PROFILE
+# LIVE STOCK PAGE
 # =========================================================
 
-def show_profile(beneficiary_details):
+def show_stock_refresh(db):
+
+    if hasattr(st, "fragment"):
+
+        @st.fragment(run_every=5)
+        def refresh_stock():
+            show_live_stock(db)
+
+        refresh_stock()
+
+    else:
+        show_live_stock(db)
+
+
+# =========================================================
+# MY TICKET
+# =========================================================
+
+def show_my_ticket(db, beneficiary):
 
     st.markdown(
-        f'<div class="section-heading">{tr("profile_heading")}</div>',
+        f'<div class="section-heading">🎫 {t("my_ticket")}</div>',
+        unsafe_allow_html=True
+    )
+
+    bookings = get_my_bookings(db, beneficiary)
+
+    if not bookings:
+        st.info(t("no_ticket"))
+        return
+
+    active = [
+        booking for booking in bookings
+        if booking.get("status") != "Cancelled"
+    ]
+
+    if not active:
+        st.info(t("no_ticket"))
+        return
+
+    booking = active[0]
+
+    with st.container(border=True):
+
+        st.markdown(f"### {t('ticket_details')}")
+
+        st.write(
+            f"**{t('token_number')}:** "
+            f"{booking.get('token_number', 'Not Assigned')}"
+        )
+
+        st.write(
+            f"**{t('name')}:** "
+            f"{booking.get('beneficiary_name', '')}"
+        )
+
+        st.write(
+            f"**{t('bpl_number')}:** "
+            f"{booking.get('bpl_number', '')}"
+        )
+
+        st.write(
+            f"**{t('category')}:** "
+            f"{booking.get('category', '')}"
+        )
+
+        st.write(
+            f"**{t('date')}:** "
+            f"{format_schedule_date(booking.get('schedule_date'))}"
+        )
+
+        st.write(
+            f"**{t('time')}:** "
+            f"{booking.get('slot_time', '')}"
+        )
+
+        ticket_items = list(dict.fromkeys(
+            FREE_ITEMS + booking.get("selected_items", [])
+        ))
+
+        st.write(
+            f"**{t('items')}:** "
+            f"{', '.join(ticket_items)}"
+        )
+
+        st.write(
+            f"**{t('total_amount')}:** "
+            f"₹{booking.get('total_amount', 100)}"
+        )
+
+        st.write(
+            f"**{t('booking_status')}:** "
+            f"{booking.get('status', 'Booked')}"
+        )
+
+        st.write(
+            f"**{t('payment_status')}:** "
+            f"{booking.get('payment_status', 'Not Available')}"
+        )
+
+        st.write(
+            f"**{t('transaction_id')}:** "
+            f"{booking.get('transaction_id', 'N/A')}"
+        )
+
+
+# =========================================================
+# PROFILE
+# =========================================================
+
+def show_profile(beneficiary):
+
+    st.markdown(
+        f'<div class="section-heading">👤 {t("profile")}</div>',
         unsafe_allow_html=True
     )
 
     with st.container(border=True):
 
-        col1, col2 = st.columns(2)
+        st.write(
+            f"**{t('name')}:** "
+            f"{beneficiary.get('name', '')}"
+        )
 
-        with col1:
-            st.write(
-                f"**{tr('name')}:** "
-                f"{beneficiary_details['name']}"
-            )
+        st.write(
+            f"**{t('bpl_number')}:** "
+            f"{get_beneficiary_id(beneficiary)}"
+        )
 
-            st.write(
-                f"**{tr('bpl_number')}:** "
-                f"{beneficiary_details['bpl_number']}"
-            )
+        st.write(
+            f"**{t('category')}:** "
+            f"{beneficiary.get('category', 'General')}"
+        )
 
-            st.write(
-                f"**{tr('beneficiary_id')}:** "
-                f"{beneficiary_details['beneficiary_id']}"
-            )
-
-        with col2:
-            st.write(
-                f"**{tr('category')}:** "
-                f"{translated_category(beneficiary_details['category'])}"
-            )
-
-            st.write(
-                f"**{tr('shop_id')}:** "
-                f"{beneficiary_details['shop_id']}"
-            )
+        st.write(
+            f"**Family Members:** "
+            f"{beneficiary.get('family_members', 1)}"
+        )
 
 
 # =========================================================
 # LOGOUT
 # =========================================================
 
-def beneficiary_logout():
+def logout():
 
-    keys_to_clear = [
+    for key in (
         "beneficiary",
-        "beneficiary_data",
         "beneficiary_details",
-        "beneficiary_logged_in",
-        "beneficiary_id",
-        "beneficiary_name",
-        "bpl_number",
-        "current_beneficiary",
-        "logged_in",
-        "user",
-        "beneficiary_navigation",
-        "beneficiary_language_selector",
-        "notification_filter"
-    ]
+        "selected_page",
+        "payment_pending",
+        "payment_success",
+        "payment_reference",
+        "beneficiary_category",
+        "portal",
+        "language",
+        "beneficiary_doc_id",
+        "beneficiary_document_id",
+        "document_id"
+    ):
 
-    for key in keys_to_clear:
         st.session_state.pop(key, None)
-
-    st.session_state["beneficiary_logged_in"] = False
-    st.session_state["show_beneficiary_login"] = True
 
     st.rerun()
 
@@ -1989,206 +2240,172 @@ def beneficiary_logout():
 # MAIN BENEFICIARY DASHBOARD
 # =========================================================
 
-def show_beneficiary_dashboard(beneficiary):
+def show_beneficiary_dashboard():
 
-    apply_beneficiary_design()
+    beneficiary = get_beneficiary_details()
 
-    if not isinstance(beneficiary, dict):
-        st.error(tr("missing_beneficiary"))
+    if not isinstance(beneficiary, dict) or not beneficiary:
         return
-
-    beneficiary_details = get_beneficiary_details(beneficiary)
-
-    if not beneficiary_details["bpl_number"]:
-        st.error(tr("missing_bpl"))
-        return
-
-    if not beneficiary_details["name"]:
-        st.error(tr("missing_name"))
-        return
-
-    # -----------------------------------------------------
-    # FIREBASE CONNECTION
-    # -----------------------------------------------------
 
     try:
-        db = initialize_firebase()
+
+        db = get_database()
 
         if db is None:
-            st.error(tr("firebase_failed"))
+            st.error("Unable to connect to Firebase.")
             return
 
     except Exception as error:
-        st.error(f"{tr('database_error')}: {error}")
+
+        st.error(f"Firebase connection failed: {error}")
         return
 
-    # -----------------------------------------------------
-    # LOAD DATA
-    # -----------------------------------------------------
-
-    try:
-        schedules = load_published_schedules(db)
-        bookings = load_all_bookings(db)
-
-        notifications = load_my_notifications(
-            db,
-            beneficiary_details
-        )
-
-    except Exception as error:
-        st.error(f"{tr('dashboard_error')}: {error}")
-        return
-
-    unread_count = sum(
-        1 for item in notifications
-        if not item.get("is_read", False)
-    )
-
-    # -----------------------------------------------------
-    # HEADER
-    # -----------------------------------------------------
+    apply_beneficiary_design()
 
     st.markdown(
-        f"""
+        """
         <div class="main-header">
-            <h1>🌾 SmartRation AI</h1>
-            <p>{tr('app_subtitle')}</p>
+            <h1>🌾 Smart Ration-BPL</h1>
+            <p>Beneficiary Portal | Fair Price Shop Management</p>
         </div>
         """,
         unsafe_allow_html=True
     )
 
-    # -----------------------------------------------------
-    # LANGUAGE SELECTOR AND LOGOUT
-    # -----------------------------------------------------
+    language_options = {
+        "English": "en",
+        "ಕನ್ನಡ": "kn",
+        "हिन्दी": "hi"
+    }
 
-    utility_col, language_col, logout_col = st.columns([5, 2, 1])
+    current_language = get_language()
 
-    with utility_col:
+    current_label = next(
+        (
+            label
+            for label, code in language_options.items()
+            if code == current_language
+        ),
+        "English"
+    )
+
+    top_col1, top_col2 = st.columns([4, 1])
+
+    with top_col1:
+
         st.markdown(
-            f"**{tr('welcome')}, {beneficiary_details['name']}**"
+            f"**{t('welcome')}, "
+            f"{beneficiary.get('name', 'Beneficiary')}**"
         )
 
-        st.caption(
-            translated_category(beneficiary_details["category"])
-        )
-
-    with language_col:
-
-        language_options = {
-            "English": "en",
-            "ಕನ್ನಡ": "kn",
-            "हिन्दी": "hi"
-        }
-
-        current_language = st.session_state.get(
-            "beneficiary_language",
-            "en"
-        )
+    with top_col2:
 
         selected_language = st.selectbox(
-            tr("language"),
+            "🌐 Language",
             list(language_options.keys()),
-            index=(
-                list(language_options.values()).index(current_language)
-                if current_language in language_options.values()
-                else 0
-            ),
+            index=list(language_options.keys()).index(current_label),
             key="beneficiary_language_selector"
         )
 
-        new_language = language_options[selected_language]
+    new_language = language_options[selected_language]
 
-        if new_language != current_language:
-            st.session_state["beneficiary_language"] = new_language
-
-            st.session_state.pop(
-                "beneficiary_navigation",
-                None
-            )
-
-            st.rerun()
-
-    with logout_col:
-        st.write("")
-
-        if st.button(
-            tr("logout"),
-            use_container_width=True
-        ):
-            beneficiary_logout()
+    if new_language != current_language:
+        st.session_state["language"] = new_language
+        st.rerun()
 
     st.divider()
 
-    # -----------------------------------------------------
-    # HORIZONTAL NAVIGATION
-    # -----------------------------------------------------
-
-    page_labels = {
-        "dashboard": tr("dashboard"),
-        "stock": tr("stock"),
-        "book": tr("book"),
-        "ticket": tr("ticket"),
-        "notifications": f"{tr('notifications')} ({unread_count})",
-        "profile": tr("profile")
+    page_options = {
+        t("dashboard"): "dashboard",
+        t("live_stock"): "stock",
+        t("book_token"): "book",
+        t("my_ticket"): "ticket",
+        t("notifications"): "notifications",
+        t("profile"): "profile"
     }
 
-    page_keys = list(page_labels.keys())
+    current_page = st.session_state.get(
+        "selected_page",
+        "dashboard"
+    )
 
-    selected_page = st.radio(
-        "Main Navigation",
-        options=page_keys,
-        format_func=lambda key: page_labels[key],
+    valid_pages = (
+        "dashboard",
+        "stock",
+        "book",
+        "ticket",
+        "notifications",
+        "profile",
+        "payment"
+    )
+
+    if current_page not in valid_pages:
+        current_page = "dashboard"
+
+    if current_page == "payment":
+        visible_page = "book"
+    else:
+        visible_page = current_page
+
+    page_labels = list(page_options.keys())
+
+    current_nav_label = next(
+        (
+            label
+            for label, value in page_options.items()
+            if value == visible_page
+        ),
+        t("dashboard")
+    )
+
+    selected_label = st.radio(
+        "Navigation",
+        page_labels,
+        index=page_labels.index(current_nav_label),
         horizontal=True,
         label_visibility="collapsed",
-        key="beneficiary_navigation"
+        key="beneficiary_horizontal_navigation"
     )
+
+    selected_page = page_options[selected_label]
+
+    if current_page != "payment":
+        st.session_state["selected_page"] = selected_page
+
+    logout_col1, logout_col2 = st.columns([5, 1])
+
+    with logout_col2:
+
+        if st.button(
+            "↪ " + t("logout"),
+            use_container_width=True
+        ):
+            logout()
 
     st.divider()
 
-    # -----------------------------------------------------
-    # FILTER SCHEDULES FOR BENEFICIARY
-    # -----------------------------------------------------
-
-    eligible_schedules = get_eligible_schedules(
-        schedules,
-        beneficiary_details["category"]
+    actual_page = st.session_state.get(
+        "selected_page",
+        "dashboard"
     )
 
-    # -----------------------------------------------------
-    # PAGE ROUTING
-    # -----------------------------------------------------
+    if actual_page == "dashboard":
+        show_home_page(beneficiary)
 
-    if selected_page == "dashboard":
-        show_home(
-            beneficiary_details,
-            eligible_schedules,
-            bookings
-        )
+    elif actual_page == "stock":
+        show_stock_refresh(db)
 
-    elif selected_page == "stock":
-        show_live_stock(db)
+    elif actual_page == "book":
+        show_booking_page(db, beneficiary)
 
-    elif selected_page == "book":
-        show_booking_page(
-            db,
-            beneficiary_details,
-            schedules,
-            bookings
-        )
+    elif actual_page == "payment":
+        show_payment_page(db, beneficiary)
 
-    elif selected_page == "ticket":
-        show_my_ticket(
-            db,
-            beneficiary_details,
-            bookings
-        )
+    elif actual_page == "ticket":
+        show_my_ticket(db, beneficiary)
 
-    elif selected_page == "notifications":
-        show_notifications(
-            db,
-            beneficiary_details
-        )
+    elif actual_page == "notifications":
+        show_notifications(db, beneficiary)
 
-    elif selected_page == "profile":
-        show_profile(beneficiary_details)
+    elif actual_page == "profile":
+        show_profile(beneficiary)

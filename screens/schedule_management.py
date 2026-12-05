@@ -1,6 +1,7 @@
-
 import streamlit as st
 from datetime import datetime, date, timedelta
+import hashlib
+
 from utils.database import initialize_firebase
 
 
@@ -8,13 +9,16 @@ from utils.database import initialize_firebase
 # CONFIGURATION
 # =========================================================
 
+SHOP_ID = "SHOP001"
+
 SCHEDULE_COLLECTION = "schedules"
 BOOKING_COLLECTION = "bookings"
+BENEFICIARY_COLLECTION = "beneficiaries"
+NOTIFICATION_COLLECTION = "notifications"
 
 GENERAL_DURATION = 10
 SPECIAL_DURATION = 15
 
-# Morning MUST always come before Afternoon
 SESSIONS = {
     "Morning": ("09:00 AM", "01:00 PM"),
     "Afternoon": ("02:00 PM", "05:00 PM")
@@ -22,7 +26,6 @@ SESSIONS = {
 
 
 def session_order(session_name):
-    """Always place Morning before Afternoon."""
     return {
         "Morning": 0,
         "Afternoon": 1
@@ -77,8 +80,6 @@ def apply_schedule_styles():
         font-weight: 700;
         margin-bottom: 15px;
     }
-
-    /* BUTTON TEXT VISIBILITY */
 
     div.stButton > button {
         width: 100% !important;
@@ -231,7 +232,6 @@ def build_three_day_schedules(start_date):
 
             })
 
-    # Explicitly enforce Morning first
     schedules.sort(
         key=lambda x: (
             x["date"],
@@ -240,6 +240,223 @@ def build_three_day_schedules(start_date):
     )
 
     return schedules
+
+
+# =========================================================
+# SCHEDULE NOTIFICATION TRANSLATIONS
+# =========================================================
+
+def build_schedule_notification_translations(schedules):
+
+    schedules = sorted(
+        schedules,
+        key=lambda x: (
+            x["date"],
+            session_order(x["session"])
+        )
+    )
+
+    english_lines = []
+    kannada_lines = []
+    hindi_lines = []
+
+    for schedule in schedules:
+
+        day = schedule.get("day", "")
+
+        schedule_date = datetime.strptime(
+            schedule["date"], "%Y-%m-%d"
+        ).strftime("%d %B %Y")
+
+        session = schedule.get("session", "")
+        start_time = schedule.get("start_time", "")
+        end_time = schedule.get("end_time", "")
+        category = schedule.get("category", "")
+
+        if category == "General":
+            en_category = "General"
+            kn_category = "ಸಾಮಾನ್ಯ"
+            hi_category = "सामान्य"
+        else:
+            en_category = "Senior Citizens and Persons with Disabilities"
+            kn_category = "ಹಿರಿಯ ನಾಗರಿಕರು ಮತ್ತು ವಿಕಲಚೇತನರು"
+            hi_category = "वरिष्ठ नागरिक और दिव्यांग व्यक्ति"
+
+        if session == "Morning":
+            en_session = "Morning"
+            kn_session = "ಬೆಳಿಗ್ಗೆ"
+            hi_session = "सुबह"
+        else:
+            en_session = "Afternoon"
+            kn_session = "ಮಧ್ಯಾಹ್ನ"
+            hi_session = "दोपहर"
+
+        english_lines.append(
+            f"{day}: {schedule_date} | {en_category} | "
+            f"{en_session}: {start_time} - {end_time}"
+        )
+
+        kannada_lines.append(
+            f"{day}: {schedule_date} | {kn_category} | "
+            f"{kn_session}: {start_time} - {end_time}"
+        )
+
+        hindi_lines.append(
+            f"{day}: {schedule_date} | {hi_category} | "
+            f"{hi_session}: {start_time} - {end_time}"
+        )
+
+    return {
+        "en": {
+            "title": "New Ration Schedule Published",
+            "message": (
+                "A new ration distribution schedule has been published. "
+                "Please check your eligible date and session before "
+                "booking your token.\n\n"
+                + "\n".join(english_lines)
+            )
+        },
+
+        "kn": {
+            "title": "ಹೊಸ ಪಡಿತರ ವೇಳಾಪಟ್ಟಿ ಪ್ರಕಟಿಸಲಾಗಿದೆ",
+            "message": (
+                "ಹೊಸ ಪಡಿತರ ವಿತರಣಾ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಪ್ರಕಟಿಸಲಾಗಿದೆ. "
+                "ಟೋಕನ್ ಬುಕ್ ಮಾಡುವ ಮೊದಲು ನಿಮಗೆ ಅನ್ವಯಿಸುವ ದಿನಾಂಕ "
+                "ಮತ್ತು ಸಮಯವನ್ನು ಪರಿಶೀಲಿಸಿ.\n\n"
+                + "\n".join(kannada_lines)
+            )
+        },
+
+        "hi": {
+            "title": "नई राशन वितरण समय-सारणी प्रकाशित",
+            "message": (
+                "नई राशन वितरण समय-सारणी प्रकाशित की गई है। "
+                "टोकन बुक करने से पहले अपनी पात्र तारीख और समय "
+                "जांच लें।\n\n"
+                + "\n".join(hindi_lines)
+            )
+        }
+    }
+
+
+# =========================================================
+# GET BENEFICIARY IDENTIFIER
+# =========================================================
+
+def get_beneficiary_notification_id(data, document_id):
+
+    return str(
+        data.get("bpl_number")
+        or data.get("ration_card_number")
+        or data.get("beneficiary_id")
+        or data.get("id")
+        or document_id
+        or ""
+    ).strip()
+
+
+# =========================================================
+# SEND SCHEDULE PUBLISHED NOTIFICATIONS
+# =========================================================
+
+def send_schedule_published_notifications(db, schedules):
+
+    if not schedules:
+        return 0
+
+    beneficiaries = (
+        db.collection(BENEFICIARY_COLLECTION)
+        .where("shop_id", "==", SHOP_ID)
+        .stream()
+    )
+
+    translations = build_schedule_notification_translations(
+        schedules
+    )
+
+    group_id = schedules[0].get("group_id", "")
+
+    notification_count = 0
+
+    for beneficiary_doc in beneficiaries:
+
+        beneficiary = beneficiary_doc.to_dict() or {}
+
+        beneficiary_id = get_beneficiary_notification_id(
+            beneficiary,
+            beneficiary_doc.id
+        )
+
+        if not beneficiary_id:
+            continue
+
+        # Preserve all beneficiary identifiers so that the
+        # beneficiary dashboard can match this notification.
+        bpl_number = str(
+            beneficiary.get("bpl_number") or ""
+        ).strip()
+
+        ration_card_number = str(
+            beneficiary.get("ration_card_number") or ""
+        ).strip()
+
+        beneficiary_record_id = str(
+            beneficiary.get("beneficiary_id") or ""
+        ).strip()
+
+        user_id = str(
+            beneficiary.get("user_id") or beneficiary_id
+        ).strip()
+
+        notification_key = (
+            f"{group_id}|{beneficiary_id}|Schedule Published"
+        )
+
+        notification_id = hashlib.sha256(
+            notification_key.encode()
+        ).hexdigest()
+
+        notification_ref = (
+            db.collection(NOTIFICATION_COLLECTION)
+            .document(notification_id)
+        )
+
+        # Prevent duplicate notifications for the same schedule.
+        if notification_ref.get().exists:
+            continue
+
+        notification_data = {
+            "shop_id": SHOP_ID,
+
+            "beneficiary_id": beneficiary_id,
+            "beneficiary_doc_id": beneficiary_doc.id,
+
+            "bpl_number": bpl_number or beneficiary_id,
+            "ration_card_number": ration_card_number,
+            "beneficiary_record_id": beneficiary_record_id,
+
+            "user_id": user_id,
+
+            "category": "Schedule Published",
+            "target_type": "individual",
+
+            "title": translations["en"]["title"],
+            "message": translations["en"]["message"],
+
+            "translations": translations,
+
+            "group_id": group_id,
+
+            "is_read": False,
+
+            "created_at": datetime.now()
+        }
+
+        notification_ref.set(notification_data)
+
+        notification_count += 1
+
+    return notification_count
 
 
 # =========================================================
@@ -258,12 +475,11 @@ def load_published_schedules(db):
 
     for doc in docs:
 
-        data = doc.to_dict()
+        data = doc.to_dict() or {}
         data["document_id"] = doc.id
 
         schedules.append(data)
 
-    # Explicitly enforce Morning before Afternoon
     schedules.sort(
         key=lambda x: (
             x.get("date", ""),
@@ -295,7 +511,14 @@ def publish_three_day_schedule(db, start_date):
 
     batch.commit()
 
-    return schedules
+    # Send an individual notification to each beneficiary
+    # after the schedule documents have been published.
+    notification_count = send_schedule_published_notifications(
+        db,
+        schedules
+    )
+
+    return schedules, notification_count
 
 
 # =========================================================
@@ -451,7 +674,6 @@ def show_schedule_review(db):
 
     schedules = build_three_day_schedules(start_date)
 
-    # IMPORTANT: Morning first, Afternoon second
     schedules.sort(
         key=lambda x: (
             x["date"],
@@ -539,11 +761,18 @@ def show_schedule_review(db):
 
             else:
 
-                publish_three_day_schedule(db, start_date)
+                published_schedules, notification_count = (
+                    publish_three_day_schedule(db, start_date)
+                )
 
                 st.session_state["schedule_wizard_step"] = 3
 
                 st.success("Schedule published successfully!")
+
+                st.info(
+                    f"Schedule notifications sent to "
+                    f"{notification_count} beneficiaries."
+                )
 
                 st.rerun()
 
@@ -588,12 +817,10 @@ def show_published_page(db):
             f"{len(schedules_by_date)} published dates found."
         )
 
-        # Dates are shown in chronological order
         for schedule_date in sorted(schedules_by_date.keys()):
 
             date_schedules = schedules_by_date[schedule_date]
 
-            # IMPORTANT: Morning always comes first
             date_schedules.sort(
                 key=lambda x: session_order(
                     x.get("session", "")
@@ -615,7 +842,6 @@ def show_published_page(db):
 
             st.subheader(f"📅 {formatted_date}")
 
-            # Display Morning first, then Afternoon
             for schedule in date_schedules:
 
                 display_schedule_details(schedule)

@@ -128,7 +128,7 @@ def show_owner_login():
 
     st.markdown("""
         <div class="login-header">
-            <h1>🌾 SmartRation AI</h1>
+            <h1>🌾 Smart Ration-BPL</h1>
             <p>Fair Price Shop Management Portal</p>
         </div>
     """, unsafe_allow_html=True)
@@ -259,6 +259,6 @@ def show_owner_login():
             </div>
 
             <div class="footer-text">
-                © 2026 SmartRation AI | Fair Price Shop Management System
+                © 2026 Smart Ration-BPL | Fair Price Shop Management System
             </div>
         """, unsafe_allow_html=True)

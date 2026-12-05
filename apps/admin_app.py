@@ -10,7 +10,7 @@ from screens.owner_dashboard import show_owner_dashboard
 # ======================================
 
 st.set_page_config(
-    page_title="SmartRation AI - Admin",
+    page_title="Smart Ration-BPL - Admin",
     page_icon="🏪",
     layout="wide"
 )

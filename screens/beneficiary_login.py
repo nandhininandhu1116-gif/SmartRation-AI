@@ -24,15 +24,16 @@ TEXT = {
         "inactive": "Your account is inactive. Please contact your Fair Price Shop owner.",
         "not_verified": "Your registration is not verified. Please contact your shop owner.",
         "invalid": "Invalid Name or BPL Number. Please check your registered details.",
-        "success": "Login successful! Welcome to SmartRation AI.",
+        "success": "Login successful! Welcome to Smart Ration-BPL.",
         "login_error": "Unable to complete login",
         "footer": "Only registered and verified beneficiaries can login.",
         "home": "Back to Home",
-        "portal": "SMART RATION PORTAL",
+        "portal": "SMART RATION-BPL PORTAL",
         "step": "Enter your registered details below",
         "name_required": "Name is required.",
         "bpl_required": "BPL number is required.",
-        "verify": "Verifying your details..."
+        "verify": "Verifying your details...",
+        "category": "Selected Category"
     },
 
     "kn": {
@@ -49,15 +50,16 @@ TEXT = {
         "inactive": "ನಿಮ್ಮ ಖಾತೆ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ. ದಯವಿಟ್ಟು ನ್ಯಾಯಬೆಲೆ ಅಂಗಡಿ ಮಾಲೀಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
         "not_verified": "ನಿಮ್ಮ ನೋಂದಣಿ ಪರಿಶೀಲನೆಯಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಅಂಗಡಿ ಮಾಲೀಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.",
         "invalid": "ತಪ್ಪಾದ ಹೆಸರು ಅಥವಾ BPL ಸಂಖ್ಯೆ. ದಯವಿಟ್ಟು ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
-        "success": "ಲಾಗಿನ್ ಯಶಸ್ವಿಯಾಗಿದೆ! SmartRation AI ಗೆ ಸ್ವಾಗತ.",
+        "success": "ಲಾಗಿನ್ ಯಶಸ್ವಿಯಾಗಿದೆ! Smart Ration-BPL ಗೆ ಸ್ವಾಗತ.",
         "login_error": "ಲಾಗಿನ್ ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
         "footer": "ನೋಂದಾಯಿತ ಮತ್ತು ಪರಿಶೀಲಿಸಲಾದ ಫಲಾನುಭವಿಗಳು ಮಾತ್ರ ಲಾಗಿನ್ ಆಗಬಹುದು.",
         "home": "ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ",
-        "portal": "ಸ್ಮಾರ್ಟ್ ರೇಷನ್ ಪೋರ್ಟಲ್",
+        "portal": "ಸ್ಮಾರ್ಟ್ ರೇಷನ್-BPL ಪೋರ್ಟಲ್",
         "step": "ಕೆಳಗೆ ನಿಮ್ಮ ನೋಂದಾಯಿತ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ",
         "name_required": "ಹೆಸರು ಅಗತ್ಯವಿದೆ.",
         "bpl_required": "BPL ಸಂಖ್ಯೆ ಅಗತ್ಯವಿದೆ.",
-        "verify": "ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ..."
+        "verify": "ನಿಮ್ಮ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...",
+        "category": "ಆಯ್ಕೆಮಾಡಿದ ವರ್ಗ"
     },
 
     "hi": {
@@ -74,15 +76,16 @@ TEXT = {
         "inactive": "आपका खाता निष्क्रिय है। कृपया दुकान मालिक से संपर्क करें।",
         "not_verified": "आपका पंजीकरण सत्यापित नहीं है। कृपया दुकान मालिक से संपर्क करें।",
         "invalid": "गलत नाम या BPL नंबर। कृपया विवरण जांचें।",
-        "success": "लॉगिन सफल! SmartRation AI में आपका स्वागत है।",
+        "success": "लॉगिन सफल! Smart Ration-BPL में आपका स्वागत है।",
         "login_error": "लॉगिन पूरा नहीं हो सका",
         "footer": "केवल पंजीकृत और सत्यापित लाभार्थी ही लॉगिन कर सकते हैं।",
         "home": "होम पर वापस जाएं",
-        "portal": "स्मार्ट राशन पोर्टल",
+        "portal": "स्मार्ट राशन-BPL पोर्टल",
         "step": "नीचे अपना पंजीकृत विवरण दर्ज करें",
         "name_required": "नाम आवश्यक है।",
         "bpl_required": "BPL नंबर आवश्यक है।",
-        "verify": "आपके विवरण सत्यापित किए जा रहे हैं..."
+        "verify": "आपके विवरण सत्यापित किए जा रहे हैं...",
+        "category": "चयनित श्रेणी"
     }
 }
 
@@ -225,6 +228,10 @@ def show_beneficiary_login(expected_category="General"):
         expected_category
     )
 
+    # ======================================
+    # PAGE DESIGN
+    # ======================================
+
     st.markdown("""
     <style>
 
@@ -337,7 +344,7 @@ def show_beneficiary_login(expected_category="General"):
         f"""
         <div class="login-header">
             <div style="font-size:42px;">🌾</div>
-            <h1>SmartRation AI</h1>
+            <h1>Smart Ration-BPL</h1>
             <p>{tr["caption"]}</p>
             <p class="portal-label">{tr["portal"]}</p>
         </div>
@@ -355,7 +362,8 @@ def show_beneficiary_login(expected_category="General"):
 
     with login_column:
 
-        st.markdown("**Selected Category**")
+        st.markdown(f'**{tr["category"]}**')
+
         st.subheader(expected_category)
 
         st.markdown(
@@ -374,7 +382,7 @@ def show_beneficiary_login(expected_category="General"):
         with st.container(border=True):
 
             st.markdown(
-                f"**{tr['step']}**"
+                f'**{tr["step"]}**'
             )
 
             with st.form(
@@ -434,9 +442,7 @@ def show_beneficiary_login(expected_category="General"):
                         expected_category
                     )
 
-                    # ----------------------------------
                     # GENERAL BENEFICIARY
-                    # ----------------------------------
 
                     if expected_category == "General":
 
@@ -446,9 +452,7 @@ def show_beneficiary_login(expected_category="General"):
 
                         st.session_state["portal"] = "beneficiary"
 
-                    # ----------------------------------
                     # SENIOR CITIZEN
-                    # ----------------------------------
 
                     elif expected_category == "Senior Citizen":
 
@@ -458,9 +462,7 @@ def show_beneficiary_login(expected_category="General"):
 
                         st.session_state["portal"] = "senior"
 
-                    # ----------------------------------
-                    # HANDICAPPED / DISABILITY
-                    # ----------------------------------
+                    # PERSON WITH DISABILITY
 
                     elif expected_category == "Person with Disability":
 

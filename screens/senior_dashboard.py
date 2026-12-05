@@ -1,18 +1,41 @@
 
 import streamlit as st
 
-from screens.beneficiary_dashboard import (
-    show_beneficiary_dashboard
-)
+from screens.beneficiary_dashboard import show_beneficiary_dashboard
 
 
 # =====================================================
 # SENIOR CITIZEN DASHBOARD
 # =====================================================
 
+SENIOR_CATEGORY = "Senior Citizen"
+
+
+def normalize_category(category):
+
+    category = str(category or "").strip().lower()
+
+    category_mapping = {
+        "senior": "senior citizen",
+        "senior citizen": "senior citizen",
+        "senior citizens": "senior citizen",
+        "senior_citizen": "senior citizen",
+        "elderly": "senior citizen",
+        "general": "general",
+        "disability": "disability",
+        "disabled": "disability",
+        "handicapped": "disability"
+    }
+
+    return category_mapping.get(category, category)
+
+
 def show_senior_dashboard(beneficiary=None):
 
-    # Get logged-in beneficiary
+    # -------------------------------------------------
+    # GET LOGGED-IN BENEFICIARY
+    # -------------------------------------------------
+
     if beneficiary is None:
 
         beneficiary = (
@@ -21,7 +44,10 @@ def show_senior_dashboard(beneficiary=None):
             or st.session_state.get("current_beneficiary")
         )
 
-    # Validate beneficiary
+    # -------------------------------------------------
+    # VALIDATE BENEFICIARY
+    # -------------------------------------------------
+
     if not isinstance(beneficiary, dict):
 
         st.error(
@@ -30,12 +56,40 @@ def show_senior_dashboard(beneficiary=None):
 
         return
 
-    # Create separate beneficiary data
+    # -------------------------------------------------
+    # CHECK CATEGORY
+    # -------------------------------------------------
+
+    actual_category = normalize_category(
+        beneficiary.get("category")
+        or beneficiary.get("beneficiary_category")
+    )
+
+    if actual_category != "senior citizen":
+
+        st.error(
+            "Access Denied! Only Senior Citizen beneficiaries "
+            "can access this dashboard."
+        )
+
+        return
+
+    # -------------------------------------------------
+    # CREATE SENIOR BENEFICIARY DATA
+    # -------------------------------------------------
+
     senior_beneficiary = dict(beneficiary)
 
-    # Set Senior Citizen category
-    senior_beneficiary["category"] = "Senior Citizen"
+    senior_beneficiary["category"] = SENIOR_CATEGORY
 
-    # Preserve the existing Beneficiary Dashboard interface
-    # Navigation, language, notifications and other features
-    show_beneficiary_dashboard(senior_beneficiary)
+    # -------------------------------------------------
+    # SAVE BENEFICIARY IN SESSION
+    # -------------------------------------------------
+
+    st.session_state["beneficiary"] = senior_beneficiary
+
+    # -------------------------------------------------
+    # DISPLAY SENIOR DASHBOARD
+    # -------------------------------------------------
+
+    show_beneficiary_dashboard()

@@ -15,11 +15,12 @@ BENEFICIARY_COLLECTION = "beneficiaries"
 NOTIFICATION_COLLECTION = "notifications"
 
 LOW_STOCK_THRESHOLD = 20
+DEFAULT_SHOP_ID = "SHOP001"
 
 STOCK_ITEMS = {
     "Rice": "KG",
     "Ragi": "KG",
-    "Wheat": "KG",
+    "Wheat": "1 KG Packets",
     "Pulses / Dal": "1 KG Packets",
     "Soap": "Pieces",
     "Cooking Oil": "1 KG Packets"
@@ -29,7 +30,7 @@ DISPLAY_ORDER = list(STOCK_ITEMS.keys())
 
 
 # =====================================================
-# MULTILINGUAL STOCK ALERTS
+# MULTILINGUAL ITEM NAMES
 # =====================================================
 
 ITEM_NAMES = {
@@ -55,16 +56,20 @@ ITEM_NAMES = {
         "Wheat": "गेहूं",
         "Pulses / Dal": "दाल",
         "Soap": "साबुन",
-        "Cooking Oil": "खाना पकाने का तेल"
+        "Cooking Oil": "खाने का तेल"
     }
 }
 
 
+# =====================================================
+# MULTILINGUAL UNITS
+# =====================================================
+
 UNITS = {
     "en": {
         "KG": "KG",
-        "1 KG Packets": "1 KG packets",
-        "Pieces": "pieces"
+        "1 KG Packets": "1 KG Packets",
+        "Pieces": "Pieces"
     },
     "kn": {
         "KG": "ಕೆ.ಜಿ.",
@@ -79,49 +84,69 @@ UNITS = {
 }
 
 
-ALERT_TRANSLATIONS = {
+# =====================================================
+# STOCK UPDATE TRANSLATIONS
+# =====================================================
+
+STOCK_UPDATE_TRANSLATIONS = {
     "en": {
-        "low_title": "Low Stock Alert - {item}",
-        "low_message": (
-            "{item} stock is running low. "
-            "Current availability: {quantity} {unit}. "
-            "Please check availability before visiting the ration shop."
-        ),
-        "out_title": "Out of Stock Alert - {item}",
-        "out_message": (
-            "{item} is currently unavailable at your ration shop. "
-            "Please check the latest stock updates before visiting."
+        "title": "Stock Updated - {item}",
+        "message": (
+            "{item} stock has been updated. "
+            "Previous quantity: {previous_display}. "
+            "Current availability: {current_display}."
         )
     },
-
     "kn": {
-        "low_title": "ಕಡಿಮೆ ದಾಸ್ತಾನು ಎಚ್ಚರಿಕೆ - {item}",
-        "low_message": (
-            "{item} ದಾಸ್ತಾನು ಕಡಿಮೆಯಾಗಿದೆ. "
-            "ಪ್ರಸ್ತುತ ಲಭ್ಯತೆ: {quantity} {unit}. "
-            "ಪಡಿತರ ಅಂಗಡಿಗೆ ಭೇಟಿ ನೀಡುವ ಮೊದಲು ಲಭ್ಯತೆಯನ್ನು ಪರಿಶೀಲಿಸಿ."
-        ),
-        "out_title": "ದಾಸ್ತಾನು ಲಭ್ಯವಿಲ್ಲ - {item}",
-        "out_message": (
-            "ನಿಮ್ಮ ಪಡಿತರ ಅಂಗಡಿಯಲ್ಲಿ ಪ್ರಸ್ತುತ {item} ಲಭ್ಯವಿಲ್ಲ. "
-            "ಭೇಟಿ ನೀಡುವ ಮೊದಲು ಇತ್ತೀಚಿನ ದಾಸ್ತಾನು ಮಾಹಿತಿಯನ್ನು ಪರಿಶೀಲಿಸಿ."
+        "title": "ದಾಸ್ತಾನು ನವೀಕರಿಸಲಾಗಿದೆ - {item}",
+        "message": (
+            "{item} ದಾಸ್ತಾನು ನವೀಕರಿಸಲಾಗಿದೆ. "
+            "ಹಿಂದಿನ ಪ್ರಮಾಣ: {previous_display}. "
+            "ಪ್ರಸ್ತುತ ಲಭ್ಯತೆ: {current_display}."
         )
     },
-
     "hi": {
-        "low_title": "कम स्टॉक चेतावनी - {item}",
-        "low_message": (
-            "{item} का स्टॉक कम हो रहा है। "
-            "वर्तमान उपलब्धता: {quantity} {unit}. "
-            "राशन दुकान जाने से पहले उपलब्धता जांच लें।"
-        ),
-        "out_title": "स्टॉक उपलब्ध नहीं - {item}",
-        "out_message": (
-            "आपकी राशन दुकान पर फिलहाल {item} उपलब्ध नहीं है। "
-            "जाने से पहले नवीनतम स्टॉक जानकारी जांच लें।"
+        "title": "स्टॉक अपडेट किया गया - {item}",
+        "message": (
+            "{item} का स्टॉक अपडेट किया गया है। "
+            "पिछली मात्रा: {previous_display}। "
+            "वर्तमान उपलब्धता: {current_display}।"
         )
     }
 }
+
+
+# =====================================================
+# QUANTITY FORMATTING
+# =====================================================
+
+def format_quantity(quantity):
+
+    try:
+        quantity = float(quantity or 0)
+    except (ValueError, TypeError):
+        quantity = 0
+
+    if quantity.is_integer():
+        return str(int(quantity))
+
+    return str(quantity)
+
+
+def format_stock_display(item, quantity, language="en"):
+
+    quantity_text = format_quantity(quantity)
+    unit = STOCK_ITEMS.get(item, "KG")
+
+    translated_unit = UNITS.get(
+        language,
+        UNITS["en"]
+    ).get(unit, unit)
+
+    if unit == "1 KG Packets":
+        return f"{quantity_text} ({translated_unit})"
+
+    return f"{quantity_text} {translated_unit}"
 
 
 # =====================================================
@@ -244,11 +269,11 @@ def get_owner_shop_id():
         if shop_id:
             return str(shop_id).strip()
 
-    return None
+    return DEFAULT_SHOP_ID
 
 
 # =====================================================
-# AI STOCK MONITORING AGENT
+# STOCK STATUS
 # =====================================================
 
 def stock_monitoring_agent(stock):
@@ -263,14 +288,20 @@ def stock_monitoring_agent(stock):
             quantity = 0
 
         if quantity <= 0:
+
             status = "Out of Stock"
             message = f"{item} is currently unavailable."
 
         elif quantity < LOW_STOCK_THRESHOLD:
+
             status = "Low Stock"
-            message = f"{item} stock is below 20 {STOCK_ITEMS[item]}."
+            message = (
+                f"{item} stock is below 20 "
+                f"{STOCK_ITEMS[item]}."
+            )
 
         else:
+
             status = "Stock Available"
             message = f"{item} stock is sufficient."
 
@@ -282,6 +313,42 @@ def stock_monitoring_agent(stock):
         }
 
     return analysis
+
+
+# =====================================================
+# BENEFICIARY IDENTIFIERS
+# =====================================================
+
+def get_beneficiary_identifiers(data, document_id):
+
+    beneficiary_id = (
+        data.get("beneficiary_id")
+        or data.get("id")
+        or data.get("bpl_number")
+        or data.get("ration_card_number")
+        or document_id
+    )
+
+    bpl_number = (
+        data.get("bpl_number")
+        or data.get("ration_card_number")
+        or data.get("bpl_no")
+        or ""
+    )
+
+    ration_card_number = (
+        data.get("ration_card_number")
+        or data.get("bpl_number")
+        or data.get("bpl_no")
+        or ""
+    )
+
+    return {
+        "beneficiary_id": str(beneficiary_id).strip(),
+        "bpl_number": str(bpl_number).strip(),
+        "ration_card_number": str(ration_card_number).strip(),
+        "beneficiary_doc_id": str(document_id).strip()
+    }
 
 
 # =====================================================
@@ -316,8 +383,13 @@ def get_shop_beneficiaries(db, shop_id):
         if data.get("is_active") is False:
             continue
 
+        identifiers = get_beneficiary_identifiers(
+            data,
+            doc.id
+        )
+
         eligible.append({
-            "beneficiary_id": doc.id,
+            **identifiers,
             "data": data
         })
 
@@ -325,34 +397,47 @@ def get_shop_beneficiaries(db, shop_id):
 
 
 # =====================================================
-# BUILD THREE-LANGUAGE NOTIFICATION
+# BUILD MULTILINGUAL NOTIFICATION
 # =====================================================
 
-def build_stock_notification(item, quantity, status):
+def build_stock_notification(
+    item,
+    quantity,
+    previous_quantity
+):
 
     translated = {}
 
     for language in ["en", "kn", "hi"]:
 
         item_name = ITEM_NAMES[language][item]
-        unit = UNITS[language][STOCK_ITEMS[item]]
 
-        if status == "Out of Stock":
+        previous_display = format_stock_display(
+            item,
+            previous_quantity,
+            language
+        )
 
-            title = ALERT_TRANSLATIONS[language]["out_title"]
-            message = ALERT_TRANSLATIONS[language]["out_message"]
-
-        else:
-
-            title = ALERT_TRANSLATIONS[language]["low_title"]
-            message = ALERT_TRANSLATIONS[language]["low_message"]
+        current_display = format_stock_display(
+            item,
+            quantity,
+            language
+        )
 
         translated[language] = {
-            "title": title.format(item=item_name),
-            "message": message.format(
+
+            "title": STOCK_UPDATE_TRANSLATIONS[
+                language
+            ]["title"].format(
+                item=item_name
+            ),
+
+            "message": STOCK_UPDATE_TRANSLATIONS[
+                language
+            ]["message"].format(
                 item=item_name,
-                quantity=quantity,
-                unit=unit
+                previous_display=previous_display,
+                current_display=current_display
             )
         }
 
@@ -360,7 +445,7 @@ def build_stock_notification(item, quantity, status):
 
 
 # =====================================================
-# CREATE NOTIFICATION FOR A BENEFICIARY
+# CREATE NOTIFICATION FOR BENEFICIARY
 # =====================================================
 
 def create_stock_notification(
@@ -369,42 +454,57 @@ def create_stock_notification(
     shop_id,
     item,
     quantity,
+    previous_quantity,
     status
 ):
-
-    beneficiary_data = beneficiary["data"]
-    beneficiary_id = beneficiary["beneficiary_id"]
 
     translations = build_stock_notification(
         item,
         quantity,
-        status
+        previous_quantity
     )
 
-    # English remains the default.
     notification_data = {
+
         "title": translations["en"]["title"],
+
         "message": translations["en"]["message"],
 
-        # All language versions are stored.
         "translations": translations,
 
-        # Beneficiary dashboard matching fields.
-        "category": "Announcement",
-        "target_type": "shop",
+        "category": "Stock Updated",
+
+        "target_type": "individual",
+
         "shop_id": shop_id,
 
-        "beneficiary_id": beneficiary_id,
-        "user_id": beneficiary_id,
-        "bpl_number": beneficiary_data.get("bpl_number", ""),
+        "beneficiary_id": beneficiary["beneficiary_id"],
+
+        "user_id": beneficiary["beneficiary_id"],
+
+        "bpl_number": beneficiary["bpl_number"],
+
+        "ration_card_number": beneficiary["ration_card_number"],
+
+        "beneficiary_doc_id": beneficiary["beneficiary_doc_id"],
+
+        "beneficiary_document_id": beneficiary["beneficiary_doc_id"],
 
         "item": item,
+
+        "previous_quantity": previous_quantity,
+
+        "new_quantity": quantity,
+
         "quantity": quantity,
+
         "unit": STOCK_ITEMS[item],
+
         "status": status,
 
         "is_read": False,
-        "created_at": datetime.now().isoformat()
+
+        "created_at": datetime.now()
     }
 
     db.collection(
@@ -413,93 +513,89 @@ def create_stock_notification(
 
 
 # =====================================================
-# PROCESS STOCK NOTIFICATIONS
+# PROCESS AUTOMATIC STOCK NOTIFICATIONS
 # =====================================================
 
-def process_stock_notifications(db, updated_stock):
+def process_stock_notifications(
+    db,
+    updated_stock,
+    previous_stock
+):
 
     shop_id = get_owner_shop_id()
 
     if not shop_id:
+
         return {
-            "error": "Owner Shop ID was not found."
+            "error": "Owner Shop ID was not found.",
+            "notifications_sent": 0
         }
-
-    stock_ref = db.collection(
-        STOCK_COLLECTION
-    ).document(STOCK_DOCUMENT)
-
-    stock_doc = stock_ref.get()
-
-    existing_data = (
-        stock_doc.to_dict() if stock_doc.exists else {}
-    ) or {}
-
-    previous_alert_state = existing_data.get(
-        "stock_alert_state", {}
-    ) or {}
-
-    new_alert_state = dict(previous_alert_state)
 
     beneficiaries = get_shop_beneficiaries(
         db,
         shop_id
     )
 
-    analysis = stock_monitoring_agent(updated_stock)
+    analysis = stock_monitoring_agent(
+        updated_stock
+    )
 
-    for item, details in analysis.items():
+    notifications_sent = 0
+    changed_items = []
+    notification_errors = []
 
-        quantity = details["quantity"]
-        status = details["status"]
+    for item in DISPLAY_ORDER:
 
-        previous = previous_alert_state.get(item, {})
+        try:
 
-        previous_status = previous.get("status")
-        previous_quantity = previous.get("quantity")
+            new_quantity = float(
+                updated_stock.get(item, 0) or 0
+            )
 
-        # Sufficient stock resets the alert state.
-        if status == "Stock Available":
+            old_quantity = float(
+                previous_stock.get(item, 0) or 0
+            )
 
-            new_alert_state[item] = {
-                "status": status,
-                "quantity": quantity
-            }
+        except (ValueError, TypeError):
 
             continue
 
-        # Do not send duplicate notifications
-        # if status and quantity are unchanged.
-        if (
-            previous_status == status
-            and previous_quantity == quantity
-        ):
+        if new_quantity == old_quantity:
             continue
+
+        changed_items.append(item)
+
+        status = analysis[item]["status"]
 
         for beneficiary in beneficiaries:
 
-            create_stock_notification(
-                db,
-                beneficiary,
-                shop_id,
-                item,
-                quantity,
-                status
-            )
+            try:
 
-        new_alert_state[item] = {
-            "status": status,
-            "quantity": quantity
-        }
+                create_stock_notification(
+                    db=db,
+                    beneficiary=beneficiary,
+                    shop_id=shop_id,
+                    item=item,
+                    quantity=new_quantity,
+                    previous_quantity=old_quantity,
+                    status=status
+                )
 
-    stock_ref.set(
-        {
-            "stock_alert_state": new_alert_state
-        },
-        merge=True
-    )
+                notifications_sent += 1
 
-    return {"error": None}
+            except Exception as error:
+
+                notification_errors.append(
+                    f"{beneficiary['beneficiary_id']}: {error}"
+                )
+
+    return {
+        "error": None,
+        "notifications_sent": notifications_sent,
+        "changed_items": changed_items,
+        "beneficiaries_count": len(beneficiaries),
+        "notification_errors": notification_errors
+    }
 
 
 # =====================================================
@@ -508,35 +604,51 @@ def process_stock_notifications(db, updated_stock):
 
 def save_stock(db, stock):
 
-    db.collection(
+    stock_ref = db.collection(
         STOCK_COLLECTION
-    ).document(STOCK_DOCUMENT).set(
+    ).document(STOCK_DOCUMENT)
+
+    existing_doc = stock_ref.get()
+
+    existing_data = (
+        existing_doc.to_dict()
+        if existing_doc.exists
+        else {}
+    ) or {}
+
+    previous_stock = existing_data.get(
+        "total_stock",
+        {}
+    ) or {}
+
+    stock_ref.set(
         {
             "total_stock": stock,
             "stock_units": STOCK_ITEMS,
-            "updated_at": datetime.now().isoformat()
+            "updated_at": datetime.now()
         },
         merge=True
     )
 
     return process_stock_notifications(
         db,
-        stock
+        stock,
+        previous_stock
     )
 
 
 # =====================================================
-# AI AGENT DISPLAY
+# STOCK STATUS DISPLAY
 # =====================================================
 
 def show_stock_agent(stock):
 
     analysis = stock_monitoring_agent(stock)
 
-    st.subheader("AI Stock Monitoring Agent")
+    st.subheader("Stock Status")
 
     st.caption(
-        "Automatically analyses all ration items. "
+        "Stock availability is checked automatically. "
         "Low stock threshold: Below 20 units."
     )
 
@@ -557,37 +669,65 @@ def show_stock_agent(stock):
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Stock Available", len(available_items))
-    col2.metric("Low Stock", len(low_items))
-    col3.metric("Out of Stock", len(out_items))
+    col1.metric(
+        "Stock Available",
+        len(available_items)
+    )
+
+    col2.metric(
+        "Low Stock",
+        len(low_items)
+    )
+
+    col3.metric(
+        "Out of Stock",
+        len(out_items)
+    )
 
     if out_items:
-        st.error("Out of Stock: " + ", ".join(out_items))
+        st.error(
+            "Out of Stock: " + ", ".join(out_items)
+        )
 
     if low_items:
-        st.warning("Low Stock Alert: " + ", ".join(low_items))
+        st.warning(
+            "Low Stock Alert: " + ", ".join(low_items)
+        )
 
     if not low_items and not out_items:
         st.success(
-            "AI Agent Analysis: All stock items are sufficient."
+            "All stock items are sufficient."
         )
 
-    with st.expander("View Agent Analysis for All Items"):
+    with st.expander("View Stock Status for All Items"):
 
         for item, details in analysis.items():
 
             quantity = details["quantity"]
-            unit = details["unit"]
             status = details["status"]
 
+            quantity_display = format_stock_display(
+                item,
+                quantity
+            )
+
             if status == "Out of Stock":
-                st.error(f"{item}: {quantity} {unit} - Out of Stock")
+
+                st.error(
+                    f"{item}: {quantity_display} - Out of Stock"
+                )
 
             elif status == "Low Stock":
-                st.warning(f"{item}: {quantity} {unit} - Low Stock")
+
+                st.warning(
+                    f"{item}: {quantity_display} - Low Stock"
+                )
 
             else:
-                st.success(f"{item}: {quantity} {unit} - Stock Available")
+
+                st.success(
+                    f"{item}: {quantity_display} - Stock Available"
+                )
 
     return analysis
 
@@ -608,7 +748,8 @@ def show_stock_entry(db):
     existing_data = get_stock_document(db)
 
     existing_stock = existing_data.get(
-        "total_stock", {}
+        "total_stock",
+        {}
     ) or {}
 
     st.divider()
@@ -621,7 +762,8 @@ def show_stock_entry(db):
     )
 
     form_version = st.session_state.get(
-        "stock_form_version", 0
+        "stock_form_version",
+        0
     )
 
     with st.form(
@@ -633,10 +775,13 @@ def show_stock_entry(db):
         for item in DISPLAY_ORDER:
 
             try:
+
                 saved_quantity = float(
                     existing_stock.get(item, 0) or 0
                 )
+
             except (ValueError, TypeError):
+
                 saved_quantity = 0
 
             if STOCK_ITEMS[item] != "KG":
@@ -664,10 +809,13 @@ def show_stock_entry(db):
                 for item in DISPLAY_ORDER:
 
                     try:
+
                         updated_stock[item] = float(
                             existing_stock.get(item, 0) or 0
                         )
+
                     except (ValueError, TypeError):
+
                         updated_stock[item] = 0
 
                 for item, value in entered_values.items():
@@ -678,6 +826,7 @@ def show_stock_entry(db):
                     quantity = float(value.strip())
 
                     if quantity < 0:
+
                         raise ValueError(
                             f"{item} quantity cannot be negative."
                         )
@@ -685,6 +834,7 @@ def show_stock_entry(db):
                     if STOCK_ITEMS[item] != "KG":
 
                         if not quantity.is_integer():
+
                             raise ValueError(
                                 f"{item} quantity must be a whole number."
                             )
@@ -693,24 +843,55 @@ def show_stock_entry(db):
 
                     updated_stock[item] = quantity
 
-                result = save_stock(db, updated_stock)
+                result = save_stock(
+                    db,
+                    updated_stock
+                )
 
                 if result and result.get("error"):
-                    st.warning(result["error"])
 
-                st.session_state["owner_stock_page"] = "updated"
+                    st.warning(
+                        result["error"]
+                    )
 
-                st.session_state["stock_form_version"] = (
-                    form_version + 1
-                )
+                else:
+
+                    st.session_state[
+                        "stock_notification_result"
+                    ] = {
+                        "sent_count": result.get(
+                            "notifications_sent", 0
+                        ),
+                        "changed_items": result.get(
+                            "changed_items", []
+                        ),
+                        "beneficiaries_count": result.get(
+                            "beneficiaries_count", 0
+                        ),
+                        "notification_errors": result.get(
+                            "notification_errors", []
+                        )
+                    }
+
+                st.session_state[
+                    "owner_stock_page"
+                ] = "updated"
+
+                st.session_state[
+                    "stock_form_version"
+                ] = form_version + 1
 
                 st.rerun()
 
             except ValueError as e:
+
                 st.error(str(e))
 
             except Exception as e:
-                st.error(f"Unable to save stock: {e}")
+
+                st.error(
+                    f"Unable to save stock: {e}"
+                )
 
 
 # =====================================================
@@ -731,17 +912,72 @@ def show_updated_stock(db):
         data = get_stock_document(db)
 
         stock = data.get(
-            "total_stock", {}
+            "total_stock",
+            {}
         ) or {}
 
     except Exception as e:
 
-        st.error(f"Unable to load stock: {e}")
+        st.error(
+            f"Unable to load stock: {e}"
+        )
+
         return
 
-    st.success("All stock quantities saved successfully!")
+    st.success(
+        "All stock quantities saved successfully!"
+    )
 
-    # AI agent appears only after stock update.
+    notification_result = st.session_state.get(
+        "stock_notification_result",
+        {}
+    )
+
+    changed_items = notification_result.get(
+        "changed_items",
+        []
+    )
+
+    sent_count = notification_result.get(
+        "sent_count",
+        0
+    )
+
+    beneficiaries_count = notification_result.get(
+        "beneficiaries_count",
+        0
+    )
+
+    notification_errors = notification_result.get(
+        "notification_errors",
+        []
+    )
+
+    if changed_items:
+
+        st.info(
+            "Stock changed: " + ", ".join(changed_items)
+        )
+
+        st.success(
+            f"{sent_count} stock update notifications created "
+            f"for {beneficiaries_count} beneficiaries."
+        )
+
+        if notification_errors:
+
+            st.warning(
+                f"{len(notification_errors)} notification(s) "
+                "could not be created."
+            )
+
+    else:
+
+        st.info(
+            "No stock quantities changed. "
+            "No notifications were sent."
+        )
+
     show_stock_agent(stock)
 
     st.divider()
@@ -753,12 +989,19 @@ def show_updated_stock(db):
     for index, item in enumerate(DISPLAY_ORDER):
 
         try:
-            quantity = float(stock.get(item, 0) or 0)
+
+            quantity = float(
+                stock.get(item, 0) or 0
+            )
+
         except (ValueError, TypeError):
+
             quantity = 0
 
-        if quantity.is_integer():
-            quantity = int(quantity)
+        quantity_display = format_stock_display(
+            item,
+            quantity
+        )
 
         with columns[index % 2]:
 
@@ -767,11 +1010,9 @@ def show_updated_stock(db):
                 st.markdown(f"**{item}**")
 
                 st.markdown(
-                    f"<h2 style='color:#15803d'>{quantity}</h2>",
+                    f"<h2 style='color:#15803d'>{quantity_display}</h2>",
                     unsafe_allow_html=True
                 )
-
-                st.caption(STOCK_ITEMS[item])
 
                 if quantity <= 0:
                     st.error("Out of Stock")
@@ -793,7 +1034,10 @@ def show_updated_stock(db):
         use_container_width=True
     ):
 
-        st.session_state["owner_stock_page"] = "entry"
+        st.session_state[
+            "owner_stock_page"
+        ] = "entry"
+
         st.rerun()
 
 
@@ -806,18 +1050,24 @@ def show_stock_management():
     apply_stock_design()
 
     try:
+
         db = get_database()
 
     except Exception as e:
+
         st.error(str(e))
+
         return
 
     current_page = st.session_state.get(
-        "owner_stock_page", "entry"
+        "owner_stock_page",
+        "entry"
     )
 
     if current_page == "updated":
+
         show_updated_stock(db)
 
     else:
+
         show_stock_entry(db)

@@ -33,7 +33,7 @@ OWNER_SECTIONS = [
 
 TEXT = {
     "en": {
-        "title": "SmartRation AI",
+        "title": "Smart Ration-BPL",
         "subtitle": "Government Fair Price Shop Digital Management Portal",
         "welcome": "Welcome",
         "dashboard": "Dashboard",
@@ -93,7 +93,7 @@ TEXT = {
     },
 
     "kn": {
-        "title": "ಸ್ಮಾರ್ಟ್ ರೇಷನ್ AI",
+        "title": "ಸ್ಮಾರ್ಟ್ ರೇಷನ್-BPL",
         "subtitle": "ಸರ್ಕಾರಿ ನ್ಯಾಯಬೆಲೆ ಅಂಗಡಿ ಡಿಜಿಟಲ್ ನಿರ್ವಹಣಾ ಪೋರ್ಟಲ್",
         "welcome": "ಸ್ವಾಗತ",
         "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
@@ -153,7 +153,7 @@ TEXT = {
     },
 
     "hi": {
-        "title": "स्मार्ट राशन AI",
+        "title": "स्मार्ट राशन-BPL",
         "subtitle": "सरकारी उचित मूल्य दुकान डिजिटल प्रबंधन पोर्टल",
         "welcome": "स्वागत है",
         "dashboard": "डैशबोर्ड",
@@ -806,7 +806,7 @@ def show_owner_profile(
     with st.container(border=True):
 
         st.markdown(
-            "### SmartRation AI"
+            "### Smart Ration-BPL"
         )
 
         st.write(

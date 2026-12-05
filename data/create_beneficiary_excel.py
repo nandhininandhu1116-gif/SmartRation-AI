@@ -1,5 +1,6 @@
 
 from pathlib import Path
+import random
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -8,12 +9,12 @@ from openpyxl.worksheet.table import Table, TableStyleInfo
 
 
 # ==========================================
-# SMART RATION AI - DEMO BENEFICIARY DATA
+# SMART RATION-BPL - DEMO BENEFICIARY DATA
 # ==========================================
 
 beneficiaries = [
 
-    # 20 GENERAL BENEFICIARIES
+    # 20 EXISTING GENERAL BENEFICIARIES
 
     ("Anitha Patil", "DEMO001", "General", "Doddaballapur", "SHOP001"),
     ("Meena Bhat", "DEMO002", "General", "Doddaballapur", "SHOP001"),
@@ -37,7 +38,7 @@ beneficiaries = [
     ("Mahesh", "DEMO019", "General", "Nelamangala", "SHOP002"),
     ("Uma", "DEMO020", "General", "Nelamangala", "SHOP002"),
 
-    # 10 SENIOR CITIZENS
+    # 10 EXISTING SENIOR CITIZENS
 
     ("Channamma", "DEMO021", "Senior Citizen", "Doddaballapur", "SHOP001"),
     ("Narayanappa", "DEMO022", "Senior Citizen", "Doddaballapur", "SHOP001"),
@@ -51,7 +52,7 @@ beneficiaries = [
     ("Saraswathi", "DEMO034", "Senior Citizen", "Nelamangala", "SHOP002"),
     ("Nanjundappa", "DEMO035", "Senior Citizen", "Doddaballapur", "SHOP001"),
 
-    # 10 PERSONS WITH DISABILITY
+    # 10 EXISTING PERSONS WITH DISABILITY
 
     ("Anand", "DEMO026", "Person with Disability", "Doddaballapur", "SHOP001"),
     ("Suma", "DEMO027", "Person with Disability", "Doddaballapur", "SHOP001"),
@@ -64,6 +65,36 @@ beneficiaries = [
     ("Shilpa", "DEMO038", "Person with Disability", "Doddaballapur", "SHOP001"),
     ("Girish", "DEMO039", "Person with Disability", "Nelamangala", "SHOP002"),
     ("Manjula", "DEMO040", "Person with Disability", "Doddaballapur", "SHOP001"),
+
+    # ==========================================
+    # 5 NEW GENERAL BENEFICIARIES
+    # ==========================================
+
+    ("Renuka", "DEMO041", "General", "Doddaballapur", "SHOP001"),
+    ("Shivakumar", "DEMO042", "General", "Doddaballapur", "SHOP001"),
+    ("Bhagya", "DEMO043", "General", "Nelamangala", "SHOP002"),
+    ("Kiran", "DEMO044", "General", "Nelamangala", "SHOP002"),
+    ("Nirmala", "DEMO045", "General", "Doddaballapur", "SHOP001"),
+
+    # ==========================================
+    # 5 NEW SENIOR CITIZENS
+    # ==========================================
+
+    ("Lakshmamma", "DEMO046", "Senior Citizen", "Doddaballapur", "SHOP001"),
+    ("Siddappa", "DEMO047", "Senior Citizen", "Nelamangala", "SHOP002"),
+    ("Gowramma", "DEMO048", "Senior Citizen", "Doddaballapur", "SHOP001"),
+    ("Rangappa", "DEMO049", "Senior Citizen", "Nelamangala", "SHOP002"),
+    ("Thimmakka", "DEMO050", "Senior Citizen", "Doddaballapur", "SHOP001"),
+
+    # ==========================================
+    # 5 NEW PERSONS WITH DISABILITY
+    # ==========================================
+
+    ("Ashok", "DEMO051", "Person with Disability", "Doddaballapur", "SHOP001"),
+    ("Chandrika", "DEMO052", "Person with Disability", "Nelamangala", "SHOP002"),
+    ("Praveen", "DEMO053", "Person with Disability", "Doddaballapur", "SHOP001"),
+    ("Usha", "DEMO054", "Person with Disability", "Nelamangala", "SHOP002"),
+    ("Madhusudan", "DEMO055", "Person with Disability", "Doddaballapur", "SHOP001"),
 ]
 
 
@@ -72,7 +103,6 @@ beneficiaries = [
 # ==========================================
 
 wb = Workbook()
-
 ws = wb.active
 ws.title = "Beneficiaries"
 
@@ -80,6 +110,7 @@ headers = [
     "beneficiary_id",
     "name",
     "bpl_number",
+    "family_members",
     "category",
     "district",
     "village",
@@ -98,10 +129,20 @@ ws.append(headers)
 
 for name, bpl, category, village, shop_id in beneficiaries:
 
+    if category == "General":
+        family_members = random.randint(3, 5)
+
+    elif category in ["Senior Citizen", "Person with Disability"]:
+        family_members = random.choice([1, 2])
+
+    else:
+        family_members = 1
+
     row = [
         bpl,
         name,
         bpl,
+        family_members,
         category,
         "Bengaluru Rural",
         village,
@@ -119,29 +160,19 @@ for name, bpl, category, village, shop_id in beneficiaries:
 # ==========================================
 
 for cell in ws[1]:
-
-    cell.font = Font(
-        bold=True,
-        color="FFFFFF",
-        size=11
-    )
-
+    cell.font = Font(bold=True, color="FFFFFF", size=11)
     cell.fill = PatternFill(
         start_color="1F4E78",
         end_color="1F4E78",
         fill_type="solid"
     )
-
     cell.alignment = Alignment(
         horizontal="center",
         vertical="center"
     )
 
-
 for row in ws.iter_rows(min_row=2):
-
     for cell in row:
-
         cell.alignment = Alignment(
             horizontal="center",
             vertical="center"
@@ -153,21 +184,12 @@ for row in ws.iter_rows(min_row=2):
 # ==========================================
 
 for column in ws.columns:
-
     max_length = 0
-
-    column_letter = get_column_letter(
-        column[0].column
-    )
+    column_letter = get_column_letter(column[0].column)
 
     for cell in column:
-
         if cell.value is not None:
-
-            max_length = max(
-                max_length,
-                len(str(cell.value))
-            )
+            max_length = max(max_length, len(str(cell.value)))
 
     ws.column_dimensions[column_letter].width = max_length + 4
 
@@ -192,7 +214,6 @@ style = TableStyleInfo(
 )
 
 table.tableStyleInfo = style
-
 ws.add_table(table)
 
 
@@ -214,23 +235,14 @@ categories = [
 ]
 
 for category in categories:
-
     count = sum(
-        1
-        for item in beneficiaries
+        1 for item in beneficiaries
         if item[2] == category
     )
 
-    summary.append([
-        category,
-        count
-    ])
+    summary.append([category, count])
 
-
-summary.append([
-    "TOTAL",
-    len(beneficiaries)
-])
+summary.append(["TOTAL", len(beneficiaries)])
 
 
 # ==========================================
@@ -238,45 +250,25 @@ summary.append([
 # ==========================================
 
 for cell in summary[1]:
-
-    cell.font = Font(
-        bold=True,
-        color="FFFFFF",
-        size=11
-    )
-
+    cell.font = Font(bold=True, color="FFFFFF", size=11)
     cell.fill = PatternFill(
         start_color="1F4E78",
         end_color="1F4E78",
         fill_type="solid"
     )
-
-    cell.alignment = Alignment(
-        horizontal="center"
-    )
-
+    cell.alignment = Alignment(horizontal="center")
 
 for cell in summary[5]:
-
-    cell.font = Font(
-        bold=True,
-        size=11
-    )
-
+    cell.font = Font(bold=True, size=11)
 
 summary.freeze_panes = "A2"
 
 for column in summary.columns:
-
-    letter = get_column_letter(
-        column[0].column
-    )
-
+    letter = get_column_letter(column[0].column)
     max_length = max(
         len(str(cell.value or ""))
         for cell in column
     )
-
     summary.column_dimensions[letter].width = max_length + 5
 
 
@@ -285,6 +277,7 @@ for column in summary.columns:
 # ==========================================
 
 output_folder = Path(__file__).resolve().parent
+output_folder.mkdir(parents=True, exist_ok=True)
 
 file_name = output_folder / "SmartRation_Beneficiaries.xlsx"
 
@@ -295,13 +288,18 @@ wb.save(file_name)
 # FINAL OUTPUT
 # ==========================================
 
+category_counts = {
+    category: sum(1 for item in beneficiaries if item[2] == category)
+    for category in categories
+}
+
 print("\n====================================")
-print("SMART RATION AI DATASET CREATED")
+print("SMART RATION-BPL DATASET CREATED")
 print("====================================")
 
-print("General Beneficiaries       : 20")
-print("Senior Citizens             : 10")
-print("Persons with Disability     : 10")
+print("General Beneficiaries       :", category_counts["General"])
+print("Senior Citizens             :", category_counts["Senior Citizen"])
+print("Persons with Disability     :", category_counts["Person with Disability"])
 
 print("------------------------------------")
 print("Total Beneficiaries         :", len(beneficiaries))
@@ -309,5 +307,4 @@ print("------------------------------------")
 
 print("\nExcel File Saved Successfully!")
 print("File Location:", file_name)
-
 print("\n====================================")

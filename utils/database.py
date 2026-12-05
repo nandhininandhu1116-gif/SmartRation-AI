@@ -17,29 +17,39 @@ def initialize_firebase():
         if firebase_admin._apps:
             return firestore.client()
 
-        # 1. Streamlit Cloud: Read credentials from Secrets
-        if "firebase" in st.secrets:
+        # Local Firebase JSON file path
+        key_path = (
+            Path(__file__).resolve().parent.parent
+            / "secrets"
+            / "firebase-admin-key.json"
+        )
 
-            firebase_config = dict(st.secrets["firebase"])
+        credential = None
 
-            credential = credentials.Certificate(
-                firebase_config
-            )
+        # 1. Try Streamlit Cloud Secrets
+        try:
+            if "firebase" in st.secrets:
 
-        # 2. Local VS Code: Read JSON key file
-        else:
+                firebase_config = dict(st.secrets["firebase"])
 
-            key_path = (
-                Path(__file__).resolve().parent.parent
-                / "secrets"
-                / "firebase-admin-key.json"
-            )
+                # Use Secrets only if service account type is valid
+                if firebase_config.get("type") == "service_account":
+
+                    credential = credentials.Certificate(
+                        firebase_config
+                    )
+
+        except Exception:
+            credential = None
+
+        # 2. Local VS Code: Use JSON file
+        if credential is None:
 
             if not key_path.exists():
 
                 st.error(
-                    "Firebase service account key was not found. "
-                    "Please configure Firebase Secrets."
+                    "Firebase JSON file not found at: "
+                    f"{key_path}"
                 )
 
                 return None
@@ -48,15 +58,14 @@ def initialize_firebase():
                 str(key_path)
             )
 
+        # Initialize Firebase
         firebase_admin.initialize_app(credential)
 
         return firestore.client()
 
     except Exception as e:
 
-        st.error(
-            f"Could not connect to Firebase: {e}"
-        )
+        st.error(f"Could not connect to Firebase: {e}")
 
         return None
 

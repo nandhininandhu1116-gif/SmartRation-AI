@@ -14,8 +14,20 @@ def initialize_firebase():
     try:
 
         # Reuse existing Firebase connection
+        if firebase_admin._apps:
+            return firestore.client()
 
-        if not firebase_admin._apps:
+        # 1. Streamlit Cloud: Read credentials from Secrets
+        if "firebase" in st.secrets:
+
+            firebase_config = dict(st.secrets["firebase"])
+
+            credential = credentials.Certificate(
+                firebase_config
+            )
+
+        # 2. Local VS Code: Read JSON key file
+        else:
 
             key_path = (
                 Path(__file__).resolve().parent.parent
@@ -26,7 +38,8 @@ def initialize_firebase():
             if not key_path.exists():
 
                 st.error(
-                    "Firebase service account key was not found."
+                    "Firebase service account key was not found. "
+                    "Please configure Firebase Secrets."
                 )
 
                 return None
@@ -35,9 +48,7 @@ def initialize_firebase():
                 str(key_path)
             )
 
-            firebase_admin.initialize_app(
-                credential
-            )
+        firebase_admin.initialize_app(credential)
 
         return firestore.client()
 
@@ -66,8 +77,6 @@ def register_beneficiary(beneficiary_data):
         if not isinstance(beneficiary_data, dict):
             return False, "Invalid beneficiary information."
 
-        # Read beneficiary details
-
         name = str(
             beneficiary_data.get("name", "")
         ).strip()
@@ -84,8 +93,6 @@ def register_beneficiary(beneficiary_data):
             beneficiary_data.get("village", "")
         ).strip()
 
-        # Validate required fields
-
         if not name or not bpl_number:
             return False, "Name and ration card number are required."
 
@@ -95,8 +102,6 @@ def register_beneficiary(beneficiary_data):
         if not village:
             return False, "Please enter the village."
 
-        # Allowed beneficiary categories
-
         allowed_categories = [
             "General",
             "Senior Citizen",
@@ -104,14 +109,9 @@ def register_beneficiary(beneficiary_data):
         ]
 
         if category not in allowed_categories:
-
             return False, "Invalid beneficiary category."
 
-        beneficiaries = db.collection(
-            "beneficiaries"
-        )
-
-        # Check duplicate ration card number
+        beneficiaries = db.collection("beneficiaries")
 
         existing = (
             beneficiaries
@@ -121,35 +121,18 @@ def register_beneficiary(beneficiary_data):
         )
 
         if next(existing, None):
-
-            return False, (
-                "This ration card is already registered."
-            )
-
-        # Prepare beneficiary record
+            return False, "This ration card is already registered."
 
         beneficiary_record = {
-
             "name": name,
-
             "bpl_number": bpl_number,
-
             "category": category,
-
             "village": village,
-
             "status": "Active",
-
             "registration_verified": True,
-
             "is_demo": False,
-
             "created_at": firestore.SERVER_TIMESTAMP
         }
-
-        # Preserve optional shop_id if supplied.
-        # Shop validation will be added when the
-        # multi-shop Firestore structure is implemented.
 
         shop_id = beneficiary_data.get("shop_id")
 
@@ -158,11 +141,7 @@ def register_beneficiary(beneficiary_data):
                 shop_id
             ).strip()
 
-        # Save beneficiary
-
-        beneficiaries.add(
-            beneficiary_record
-        )
+        beneficiaries.add(beneficiary_record)
 
         return True, "Beneficiary registered successfully."
 
@@ -175,10 +154,7 @@ def register_beneficiary(beneficiary_data):
 # GET BENEFICIARY USING LOGIN DETAILS
 # ==========================================
 
-def get_beneficiary_by_credentials(
-    name,
-    bpl_number
-):
+def get_beneficiary_by_credentials(name, bpl_number):
 
     db = initialize_firebase()
 
@@ -196,8 +172,6 @@ def get_beneficiary_by_credentials(
         if not name or not bpl_number:
             return None
 
-        # Search using ration card number
-
         results = (
             db.collection("beneficiaries")
             .where("bpl_number", "==", bpl_number)
@@ -213,8 +187,6 @@ def get_beneficiary_by_credentials(
                 beneficiary.get("name", "")
             ).strip()
 
-            # Validate beneficiary details
-
             if (
                 stored_name.casefold() == name.casefold()
                 and beneficiary.get("status") == "Active"
@@ -229,9 +201,7 @@ def get_beneficiary_by_credentials(
 
     except Exception as e:
 
-        st.error(
-            f"Beneficiary lookup failed: {e}"
-        )
+        st.error(f"Beneficiary lookup failed: {e}")
 
         return None
 
@@ -275,8 +245,6 @@ def get_beneficiary_by_bpl(bpl_number):
 
     except Exception as e:
 
-        st.error(
-            f"Beneficiary lookup failed: {e}"
-        )
+        st.error(f"Beneficiary lookup failed: {e}")
 
         return None

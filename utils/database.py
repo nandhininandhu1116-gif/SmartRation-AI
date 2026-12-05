@@ -17,22 +17,20 @@ def initialize_firebase():
         if firebase_admin._apps:
             return firestore.client()
 
-        # Local Firebase JSON file path
-        key_path = (
-            Path(__file__).resolve().parent.parent
-            / "secrets"
-            / "firebase-admin-key.json"
-        )
-
         credential = None
 
-        # 1. Try Streamlit Cloud Secrets
+        # ======================================
+        # 1. STREAMLIT CLOUD: READ SECRETS
+        # ======================================
+
         try:
+
             if "firebase" in st.secrets:
 
-                firebase_config = dict(st.secrets["firebase"])
+                firebase_config = dict(
+                    st.secrets["firebase"]
+                )
 
-                # Use Secrets only if service account type is valid
                 if firebase_config.get("type") == "service_account":
 
                     credential = credentials.Certificate(
@@ -42,14 +40,24 @@ def initialize_firebase():
         except Exception:
             credential = None
 
-        # 2. Local VS Code: Use JSON file
+        # ======================================
+        # 2. LOCAL VS CODE: READ JSON FILE
+        # ======================================
+
         if credential is None:
+
+            key_path = (
+                Path(__file__).resolve().parent.parent
+                / "secrets"
+                / "firebase-admin-key.json"
+            )
 
             if not key_path.exists():
 
                 st.error(
-                    "Firebase JSON file not found at: "
-                    f"{key_path}"
+                    "Firebase credentials not configured. "
+                    "Please add Firebase credentials in "
+                    "Streamlit Cloud Secrets."
                 )
 
                 return None
@@ -58,14 +66,21 @@ def initialize_firebase():
                 str(key_path)
             )
 
-        # Initialize Firebase
+        # ======================================
+        # INITIALIZE FIREBASE
+        # ======================================
+
         firebase_admin.initialize_app(credential)
 
-        return firestore.client()
+        db = firestore.client()
+
+        return db
 
     except Exception as e:
 
-        st.error(f"Could not connect to Firebase: {e}")
+        st.error(
+            f"Could not connect to Firebase: {e}"
+        )
 
         return None
 

@@ -2,3 +2,4 @@
 streamlit
 firebase-admin
 qrcode[pil]
+openpyxl

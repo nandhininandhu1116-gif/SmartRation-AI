@@ -1,4 +1,17 @@
 
+from pathlib import Path
+import sys
+
+# ======================================
+# PROJECT ROOT PATH
+# ======================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+
 import streamlit as st
 
 from screens.owner_login import show_owner_login
@@ -12,7 +25,8 @@ from screens.owner_dashboard import show_owner_dashboard
 st.set_page_config(
     page_title="Smart Ration-BPL - Admin",
     page_icon="🏪",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
 
 

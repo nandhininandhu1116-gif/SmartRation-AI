@@ -272,3 +272,4 @@ def get_beneficiary_by_bpl(bpl_number):
         st.error(f"Beneficiary lookup failed: {e}")
 
         return None
+

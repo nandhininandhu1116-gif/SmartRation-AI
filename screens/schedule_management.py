@@ -390,8 +390,6 @@ def send_schedule_published_notifications(db, schedules):
         if not beneficiary_id:
             continue
 
-        # Preserve all beneficiary identifiers so that the
-        # beneficiary dashboard can match this notification.
         bpl_number = str(
             beneficiary.get("bpl_number") or ""
         ).strip()
@@ -421,7 +419,6 @@ def send_schedule_published_notifications(db, schedules):
             .document(notification_id)
         )
 
-        # Prevent duplicate notifications for the same schedule.
         if notification_ref.get().exists:
             continue
 
@@ -457,8 +454,6 @@ def send_schedule_published_notifications(db, schedules):
         notification_count += 1
 
     return notification_count
-
-
 # =========================================================
 # LOAD PUBLISHED SCHEDULES
 # =========================================================
@@ -491,12 +486,39 @@ def load_published_schedules(db):
 
 
 # =========================================================
+# CHECK EXISTING SCHEDULE DATES
+# =========================================================
+
+def get_existing_schedule_dates(db):
+
+    schedules = load_published_schedules(db)
+
+    return {
+        schedule.get("date")
+        for schedule in schedules
+        if schedule.get("date")
+    }
+
+
+# =========================================================
 # PUBLISH THREE-DAY SCHEDULE
 # =========================================================
 
 def publish_three_day_schedule(db, start_date):
 
     schedules = build_three_day_schedules(start_date)
+
+    existing_dates = get_existing_schedule_dates(db)
+
+    new_dates = {
+        schedule["date"]
+        for schedule in schedules
+    }
+
+    overlapping_dates = new_dates.intersection(existing_dates)
+
+    if overlapping_dates:
+        return None, 0
 
     batch = db.batch()
 
@@ -511,8 +533,6 @@ def publish_three_day_schedule(db, start_date):
 
     batch.commit()
 
-    # Send an individual notification to each beneficiary
-    # after the schedule documents have been published.
     notification_count = send_schedule_published_notifications(
         db,
         schedules
@@ -601,8 +621,6 @@ def display_schedule_details(schedule):
                 f"🟢 {slot.get('label', '')} - "
                 f"{slot.get('status', 'Available')}"
             )
-
-
 # =========================================================
 # PAGE 1 - DATE SELECTION
 # =========================================================
@@ -644,7 +662,6 @@ def show_date_selection(db):
         type="primary",
         use_container_width=True
     ):
-
         st.session_state["schedule_wizard_step"] = 2
         st.rerun()
 
@@ -706,26 +723,36 @@ def show_schedule_review(db):
                 f"{schedule['category']}",
                 expanded=True
             ):
-
                 display_schedule_details(schedule)
 
+    # Check only the three dates being selected
     existing_schedules = load_published_schedules(db)
 
-    if existing_schedules:
+    new_dates = {
+        schedule["date"] for schedule in schedules
+    }
+
+    existing_dates = {
+        schedule.get("date")
+        for schedule in existing_schedules
+    }
+
+    overlapping_dates = new_dates.intersection(existing_dates)
+
+    if overlapping_dates:
 
         st.warning(
-            "Another published schedule already exists. "
-            "Delete the dates you no longer need before publishing."
+            "Schedules already exist for: "
+            + ", ".join(sorted(overlapping_dates))
+            + ". Please select different dates."
         )
 
-        if st.button(
-            "📅 View Published Dates",
-            type="primary",
-            use_container_width=True
-        ):
+    else:
 
-            st.session_state["schedule_wizard_step"] = 3
-            st.rerun()
+        st.success(
+            "These dates are available for publishing. "
+            "Existing published schedules will be preserved."
+        )
 
     st.divider()
 
@@ -737,7 +764,6 @@ def show_schedule_review(db):
             "← Previous",
             use_container_width=True
         ):
-
             st.session_state["schedule_wizard_step"] = 1
             st.rerun()
 
@@ -747,23 +773,21 @@ def show_schedule_review(db):
             "🚀 Publish Schedule",
             type="primary",
             use_container_width=True,
-            disabled=bool(existing_schedules)
+            disabled=bool(overlapping_dates)
         ):
 
-            latest_schedules = load_published_schedules(db)
+            published_schedules, notification_count = (
+                publish_three_day_schedule(db, start_date)
+            )
 
-            if latest_schedules:
+            if published_schedules is None:
 
                 st.error(
-                    "A published schedule still exists. "
-                    "Delete the existing dates first."
+                    "One or more selected dates already have "
+                    "published schedules. Please choose different dates."
                 )
 
             else:
-
-                published_schedules, notification_count = (
-                    publish_three_day_schedule(db, start_date)
-                )
 
                 st.session_state["schedule_wizard_step"] = 3
 
@@ -843,7 +867,6 @@ def show_published_page(db):
             st.subheader(f"📅 {formatted_date}")
 
             for schedule in date_schedules:
-
                 display_schedule_details(schedule)
 
             delete_key = (
